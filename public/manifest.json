@@ -1,11 +1,11 @@
 {
-  "name": "プロジェクト実行メンバー管理アプリ",
-  "short_name": "PJ管理",
-  "description": "現場プロジェクトのメンバー配置・スケジュール管理アプリ",
+  "name": "工事・請負プロジェクト管理",
+  "short_name": "工事管理",
+  "description": "案件づくり・人員の割り振り・予定の確認",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#2563eb",
+  "theme_color": "#1c4d8c",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -19,5 +19,6 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "lang": "ja"
 }

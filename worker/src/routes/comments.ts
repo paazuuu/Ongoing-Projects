@@ -17,6 +17,7 @@ const serializeComment = (row: typeof comments.$inferSelect) => ({
 });
 
 const createSchema = z.object({
+  id: z.string().min(1).optional(),
   authorName: z.string().min(1).optional().nullable(),
   body: z.string().min(1),
 });
@@ -42,6 +43,7 @@ commentRoutes.post('/projects/:projectId/comments', async (c) => {
   const [row] = await db
     .insert(comments)
     .values({
+      id: parsed.data.id,
       projectId: c.req.param('projectId'),
       authorName: parsed.data.authorName ?? null,
       body: parsed.data.body,

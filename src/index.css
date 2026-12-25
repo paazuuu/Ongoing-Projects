@@ -2,27 +2,159 @@
 @tailwind components;
 @tailwind utilities;
 
-/* 印刷用: 作業計画表ビュー表示中(body.print-workplan)のみ .print-area 以外を隠しA4に収める。
-   他ビューでの Ctrl+P は通常印刷のまま（全体が白紙になる問題を防ぐ）。 */
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: 245 246 248;
+    --card: 255 255 255;
+    --foreground: 24 29 36;
+    --muted: 237 239 243;
+    --muted-foreground: 88 97 110;
+    --border: 220 224 230;
+    --input: 188 195 205;
+    --primary: 28 77 140;
+    --primary-foreground: 255 255 255;
+    --accent: 228 237 248;
+    --accent-foreground: 22 62 114;
+    --ok: 20 104 65;
+    --ok-soft: 225 243 233;
+    --warn: 142 76 0;
+    --warn-soft: 253 240 217;
+    --danger: 180 38 34;
+    --danger-soft: 252 232 230;
+    --danger-foreground: 255 255 255;
+    --sat: 37 99 168;
+    --sun: 190 48 44;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --background: 16 19 24;
+    --card: 25 29 36;
+    --foreground: 230 233 238;
+    --muted: 37 42 51;
+    --muted-foreground: 160 169 182;
+    --border: 50 57 68;
+    --input: 82 92 107;
+    --primary: 128 176 234;
+    --primary-foreground: 13 22 34;
+    --accent: 34 50 72;
+    --accent-foreground: 190 215 246;
+    --ok: 122 205 156;
+    --ok-soft: 26 52 40;
+    --warn: 242 184 104;
+    --warn-soft: 62 44 18;
+    --danger: 248 138 130;
+    --danger-soft: 70 30 29;
+    --danger-foreground: 32 9 8;
+    --sat: 132 180 238;
+    --sun: 245 142 136;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: 'palt' 0;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary ring-offset-1 ring-offset-card;
+  }
+
+  button:not(:disabled),
+  [role='button'],
+  summary {
+    cursor: pointer;
+  }
+
+  /* 数字だけ消したいときにブラウザ標準の増減ボタンが邪魔をしないように */
+  input[type='number'] {
+    appearance: textfield;
+  }
+}
+
+@layer components {
+  /* 案件・予定の帯。--c に色を渡すと、明暗どちらの画面でも読める濃さに整える */
+  .chip {
+    background: color-mix(in oklab, var(--c) 17%, rgb(var(--card)));
+    color: color-mix(in oklab, var(--c) 62%, rgb(var(--foreground)));
+    box-shadow: inset 3px 0 0 var(--c);
+  }
+
+  /* 休み・段取りなど、現場に出られない予定は斜線で区別する */
+  .chip-off {
+    background:
+      repeating-linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--c) 24%, transparent) 0 4px,
+        transparent 4px 8px
+      ),
+      rgb(var(--card));
+    color: color-mix(in oklab, var(--c) 45%, rgb(var(--foreground)));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 45%, transparent);
+  }
+
+  /* 時計アイコンを消し、狭い幅でも時刻が切れないようにする */
+  .time-compact::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+
+  .scroll-thin {
+    scrollbar-width: thin;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 印刷: 枠（メニュー等）は print:hidden で消し、用紙の向きは帳票ごとに指定する */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@page landscape {
+  size: A4 landscape;
+  margin: 8mm;
+}
+
 @media print {
-  body.print-workplan * {
-    visibility: hidden;
+  :root,
+  .dark {
+    color-scheme: light;
+    --background: 255 255 255;
+    --card: 255 255 255;
+    --foreground: 0 0 0;
+    --muted: 240 240 240;
+    --muted-foreground: 60 60 60;
+    --border: 150 150 150;
+    --input: 150 150 150;
   }
-  body.print-workplan .print-area,
-  body.print-workplan .print-area * {
-    visibility: visible;
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
-  body.print-workplan .print-area {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
+
+  /* 途中の要素に付けると後ろに白紙が1枚出るため、body に付ける */
+  body.print-landscape {
+    page: landscape;
   }
-  body.print-workplan .no-print {
-    display: none !important;
-  }
-  @page {
-    size: A4 portrait;
-    margin: 12mm;
+
+  .print-keep {
+    break-inside: avoid;
   }
 }

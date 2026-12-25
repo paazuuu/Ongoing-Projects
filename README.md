@@ -1,240 +1,104 @@
 # 工事・請負プロジェクト管理（仮）
 
-土木・建築などの工事、および請負プロジェクトの**案件づくりと人員割り振り**を
-まとめて管理するモバイル＆Webアプリケーションです。無料から使えるタスク・
-プロジェクト管理ツール **Jooto** の考え方（プロジェクト＝案件をボードで俯瞰し、
-担当を割り当てて進捗を見える化する）を参考にしています。
+土木・建築などの工事と請負案件について、**案件づくり・人員の割り振り・予定の確認**をまとめて行う Web アプリです。
+PC でもスマホでも使えます（ホーム画面に追加すればアプリのように開けます）。
 
-> 電気設備保守はあくまで一例で、対象は工事・土木・建築・請負など幅広い現場業務です。
+## 使う人と画面
 
-## コンセプト・想定ユーザー
+| 使う人 | したいこと | 画面 |
+|---|---|---|
+| 案件を作る人・管理職 | 今日の現場と、足りない人員・重なりを知りたい | **ホーム** |
+| | 誰がいつどこにいるかを月で見渡し、そのまま配置や休みを入れたい | **操配表**（作業員 × 日。A4横で印刷） |
+| | 案件と予定を月で見たい（TimeTree 風） | **カレンダー** |
+| | 進み具合を動かしたい（Jooto 風） | **ステータスボード** |
+| | JOB No. や顧客名で探したい、過去や削除済みを見たい | **案件一覧** |
+| | 紙で配りたい | **作業計画表**（日次・A4縦） |
+| 現場に出る人 | 自分がいつ・どこへ・誰と行くか、連絡係は誰か | **マイスケジュール** |
 
-このアプリは、立場の違う2種類のユーザーを想定しています。
+`Ctrl` / `⌘` + `K` で、案件・JOB No.・顧客・作業員・画面をまとめて検索できます。
 
-- **プロジェクト作成者 / 管理職（数人）**
-  案件（プロジェクト）を作成し、メンバーを割り振る人たち。
-  各プロジェクトの内容・日付・担当・進捗を**俯瞰**したい。
-  → ダッシュボード / ステータスボード（Jooto風）/ カレンダーで全体を把握し、
-    担当者・優先度・ラベル・キーワードで**絞り込み**できます。
+## 配置のきまり
 
-- **割り振られたメンバー（現場担当）**
-  自分がいつ・どの現場に入るのかを知りたい人たち。
-  → **マイスケジュール**で、自分の担当プロジェクトを日付順に確認できます
-    （時間の重複＝競合も警告表示）。
+- **日程が1日でも重なる人は選べません**。例: 9/1〜9/10 に出張している人は、9/7 の別の案件に配置できません。理由も表示します。
+- 年休・病欠・段取り・移動など「現場に出られない予定」がある日も配置できません。会議・待機・リモートなどは制限しません（`src/utils/eventTypes.ts`）。
+- 社有車両も、同じ日程に別の案件で使っていれば選べません。
+- 対応エリアや稼働時間が合わない人には注意を出しますが、配置はできます。
+- あとから日程変更や休みの登録で重なったときは、ホーム・ボード・案件・マイスケジュールで知らせます。
+- リーダーと連絡係は、案件の画面で押すだけで切り替えられます。
+- 終了日は、何もしなければ開始日と同じ（当日）になります。
 
-## 機能
+既存 Excel（操配表・作業計画表）の欄との対応は [docs/excel-field-mapping.md](docs/excel-field-mapping.md) にまとめています。**欄を落とさないための台帳**なので、項目を変えるときは一緒に更新してください。
 
-- **プロジェクト管理**: 工事・請負案件の日程、場所、作業内容、必要人数の管理。**JOB No. / 顧客名 / 営業担当 / 発注形態**（既存Excelの基本欄）も登録・表示・検索可能
-- **メンバー管理**: 担当者の資格・保有スキル、稼働時間、対応エリアの管理
-- **協力業者管理**: 外注・協力会社（外部パートナー）の管理
-- **配置管理**: ドラッグ&ドロップによる直感的な人員割り振り。**その日程に空いている作業員だけ**を「選択可能な作業員」サイドバーから選べ、他案件と日程が重なる人はグレーアウト＆割当不可（二重配置を防止）
-- **リーダー／連絡係**: 配置済み作業員に「リーダー（王冠）」と「連絡係（星）」を設定可能。連絡係はタップで星のON/OFFを切り替えられ、臨時変更も簡単。誰が連絡係かをダッシュボード・ステータスボードでも一目で確認できる
-- **複数日程の案件**: 開始日・終了日を指定でき、期間中はその作業員を別案件に割り当て不可（例: 9/1〜9/10 現場に入っている人は 9/7 の別案件に選べない）
-- **競合検知**: 同一メンバーのスケジュール重複を自動検出
-- **ステータスボード（Jooto風）**: 未着手→進行中→完了をカンバンで俯瞰・ドラッグ移動。担当者/優先度/ラベル/キーワードで絞り込み
-- **操配表（俯瞰マトリクス）**: 作業員 × 日 の月間マトリクスで、誰がいつどの現場か・休みかを一覧表示（既存Excel「操配表」の再現）。各セルの隅には作業/役割の**略号（副セル）**（幅・真・下・W・10t 等）を表示し、Excelの手書き注記を再現
-- **作業員ごとの作業時間**: 配置メンバーごとに始/終を個別設定（既定は案件全体の時間）
-- **車両管理**: 社有車両（営業車/連絡車/Wキャブ/レンタカー/機動）をマスタ管理し、案件へ割当
-- **マイスケジュール**: 担当者ごとに、自分の案件を日付順のアジェンダで表示
-- **カレンダー**: TIMETREE風の月表示。プロジェクト（案件）と軽量な予定を色分け表示し、日付から予定・案件を直接追加。担当者で絞り込み可能
-- **予定の担当者ひも付け**: 予定（有給・不在・研修など）に作業員をひも付け可能。ひも付けた人はその日に他案件へ割り当て不可になり、本人のマイスケジュールにも表示される
-- **勤怠・休暇の種別**: 予定に種別（年休/PM年休/振休/褒賞休暇/病欠/病院/コロナ/段取り/移動/待機/研修/各種会議/始業式 など）を設定可能。既存Excel（操配表）の語彙に準拠。「占有」種別（休暇・段取り等）はその日の割当を自動でブロック、会議・待機など非占有の種別は制限しない
-- **作業計画表（印刷/PDF）**: 日付を選ぶと、その日に稼働する案件をJOBごとに1ブロックで並べたA4帳票を表示。JOB No./顧客/現場/営業/発注形態/作業内容/配員（略号・個別時間・リーダー/連絡係）/下請・傭車/車両/備考＋その日の勤怠・不在をまとめ、ブラウザ印刷でそのままPDF保存・紙配布できる（既存Excel「作業計画表」の印刷運用を置き換え）
-- **社外作業戦力（下請・傭車）**: 協力業者を「下請／傭車」で区分。人数・代表者名（傭車はドライバー氏名）・開始/終了時刻に加え、傭車は車番・車種まで登録可能（作業計画表の欄に準拠）
-- **データベース連携**: Supabase PostgreSQL対応
+## データの保存先
 
-## 技術スタック
+起動時に API へ接続できるかを確かめ、保存先を自動で決めます。左下（スマホは「メニュー」の下）に今の状態が出ます。
 
-- **Frontend**: React Native + Expo + TypeScript
-- **Database**: Supabase (PostgreSQL) - **維持費無料**
-- **ORM**: Prisma
-- **Mobile**: Expo Router
-- **Deployment**: Expo Application Services (EAS)
+| 表示 | 状態 |
+|---|---|
+| この端末に保存しています | API がないとき。ブラウザ（localStorage）に保存。ほかの端末とは共有されません |
+| サーバーに保存済み | API に接続中。変更した分だけを自動で送ります |
+| 保存できていません | 送信に失敗。変更は保持しており、「もう一度保存」で送り直せます |
+| サーバーに接続できません | 前回読み込んだ内容を閲覧のみで表示します |
 
-## セットアップ手順
+「設定」から、全データのバックアップ（JSON）の保存と読み込みができます（読み込みは端末に保存しているときだけ）。
 
-### 1. リポジトリのクローン
-
-```bash
-git clone <repository-url>
-cd project-member-management
-npm install
-```
-
-### 2. データベースセットアップ (Supabase - 無料)
-
-1. [Supabase](https://supabase.com/)でアカウント作成
-2. 新しいプロジェクトを作成
-3. Database > Settings > Database から接続文字列を取得
-4. API > Settings から Project URL と API Keys を取得
-
-### 3. 環境変数の設定
-
-```bash
-cp .env.example .env
-```
-
-`.env`ファイルを編集:
-```env
-# Database
-DATABASE_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:6543/postgres?pgbouncer=true&connection_limit=1"
-
-# Supabase API (React Native用)
-EXPO_PUBLIC_SUPABASE_URL=https://[PROJECT-REF].supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=[ANON-KEY]
-```
-
-### 4. 依存関係のインストール
+## 開発
 
 ```bash
 npm install
+npm run dev        # 開発サーバー
+npm test           # 空き判定・競合・日付などの単体テスト
+npm run typecheck
+npm run build      # dist/ に出力。どの静的ホスティングにも置けます
 ```
 
-### 5. データベーススキーマの同期
+- 画面: Vite + React 18 + TypeScript + Tailwind CSS、Radix UI（shadcn/ui 方式の部品）、cmdk、sonner、@hello-pangea/dnd
+- 状態: zustand / 画面遷移: React Router（ハッシュ方式。URL の共有と「戻る」が使えます）
+- API: `worker/` — Cloudflare Workers + Hono + D1 + drizzle
 
-```bash
-npm run db:generate
-npm run db:push
+```
+src/
+  pages/        画面
+  components/   ui（部品）・layout（枠・検索・設定）・shared（案件や作業員の表示）
+  store/        データと操作（useStore）、保存（sync・storage）
+  utils/        業務のきまり（空き判定・競合・人数・勤怠種別・祝日 など）
+  lib/          日付・API・色などの共通処理
+  tests/        単体テスト
 ```
 
-### 6. 開発サーバーの起動
+> `app/`・`hooks/`・`lib/`（ルート直下）は「茶茶日和」という別の Expo アプリのもので、このアプリからは使っていません。
 
-```bash
-npm start
-```
+### API（Cloudflare D1）を用意する
 
-## Expoデプロイ手順
-
-### 1. EAS CLIのインストール
-
-```bash
-npm install -g @expo/cli eas-cli
-```
-
-### 2. Expo/EASログイン
-
-```bash
-expo login
-eas login
-```
-
-### 3. プロジェクト設定
-
-```bash
-eas build:configure
-```
-
-### 4. ビルド実行
-
-```bash
-# Android
-eas build --platform android
-
-# iOS  
-eas build --platform ios
-
-# Web
-expo export:web
-```
-
-## 使用方法
-
-### プロジェクト作成
-1. 「新規プロジェクト」ボタンをクリック
-2. 作業日、時間、場所、必要人数を入力
-3. 協力業者が必要な場合は追加
-
-### メンバー配置
-1. プロジェクトを選択
-2. 利用可能メンバーから配置済みエリアにドラッグ&ドロップ
-3. 担当メンバーを設定（王冠アイコンをクリック）
-4. 「データベースに保存」ボタンで確定
-
-### 競合管理
-- 同じメンバーが同時刻に複数プロジェクトに配置された場合、自動的にアラート表示
-- 赤色のインジケーターで競合を視覚的に確認
-
-## API エンドポイント
-
-バックエンドは `worker/`（Cloudflare Workers + Hono + D1 + drizzle）。フロントは
-`VITE_API_BASE_URL` 経由で以下を呼び、DB未接続時はモックデータ＋localStorageで動作します。
-
-- `GET /api/health` - データベース接続確認
-- `GET /api/members` / `PUT /api/members` - メンバー取得・更新
-- `GET /api/projects` / `PUT /api/projects` - プロジェクト取得・更新（JOB No./顧客名/営業担当/発注形態/終了日/連絡係/作業員別始終/割当車両/下請・傭車の詳細まで永続化）
-- `GET /api/external-partners` / `PUT /api/external-partners` - 協力業者取得・更新
-- `GET /api/labels` / `POST` / `PUT /:id` / `DELETE /:id` - ラベル
-- `GET /api/vehicles` / `PUT /api/vehicles` / `DELETE /:id` - 社有車両マスタ
-- `GET /api/calendar-events` / `POST` / `PUT /:id` / `DELETE /:id` - カレンダー予定（作業員ひも付け・勤怠種別を含む）
-
-## データベーススキーマ
-
-主要テーブル（`worker/src/db/schema.ts`。bootstrap用SQLは `worker/schema.sql`）:
-- `members` - メンバー情報
-- `projects` - プロジェクト情報（JOB No./顧客名/営業担当/発注形態/終了日/連絡係ほか）
-- `external_partners` - 協力業者情報
-- `vehicles` - 社有車両マスタ
-- `calendar_events` / `calendar_event_members` - カレンダー予定と作業員ひも付け
-- `project_member_assignments` - メンバー配置（作業員別の始/終を含む）
-- `project_vehicle_assignments` - 車両割当
-- `project_external_partner_assignments` - 協力業者配置（下請/傭車の区分・時刻・車番・車種）
-
-### D1 の初期化（バックエンド連携）
+> **注意:** 今の API には**ログイン（認証）がありません**。URL を知っている人は誰でも読み書きできます。
+> 氏名や休暇の情報を扱うので、公開する前に Cloudflare Access などで利用者を制限してください。
 
 ```bash
 cd worker
 npm install
-npx wrangler d1 create ongoing-projects-db   # 出力の database_id を wrangler.toml に貼る
-npx wrangler d1 execute DB --file=./schema.sql --remote   # スキーマ適用（--local でローカルにも）
-npm run deploy                                 # Worker をデプロイ
+npx wrangler d1 create ongoing-projects-db              # 出力の database_id を wrangler.toml へ
+npx wrangler d1 execute DB --file=./schema.sql --remote  # 手元で試すときは --local
+npm run deploy
 ```
 
-デプロイした Worker の URL をフロントの `.env`（`VITE_API_BASE_URL`）に設定すると、
-`/api/health` が通り自動的にDBモードへ切り替わります。
+`wrangler.toml` の `ALLOWED_ORIGIN` に画面の URL を、画面側の `.env` の `VITE_API_BASE_URL` に Worker の URL を設定してビルドします。
 
-## 開発コマンド
+| パス | 操作 |
+|---|---|
+| `/api/health` | GET |
+| `/api/members` `/api/projects` `/api/external-partners` | GET / PUT |
+| `/api/vehicles` | GET / PUT / DELETE `/:id` |
+| `/api/labels` `/api/calendar-events` | GET / POST / PUT `/:id` / DELETE `/:id` |
+| `/api/projects/:id/checklist` `/api/projects/:id/comments` | GET / POST |
+| `/api/checklist/:id` | PUT / DELETE |
+| `/api/comments/:id` | DELETE |
+| `/api/attachments` | GET / POST / DELETE（画面は未実装） |
 
-```bash
-# アプリケーション実行
-npm start           # Expo開発サーバー起動
-npm run android     # Android実行
-npm run ios         # iOS実行  
-npm run web         # Web実行
-
-# データベース関連
-npm run db:generate # Prismaクライアント生成
-npm run db:push     # スキーマをデータベースに同期
-npm run db:migrate  # マイグレーション実行
-npm run db:studio   # Prisma Studio起動
-```
-
-## なぜSupabaseに変更したか
-
-- **コスト削減**: PlanetScaleは月額課金があるが、Supabaseは無料プランで十分な機能を提供
-- **PostgreSQL**: より豊富な機能とデータ型をサポート
-- **統合機能**: リアルタイム機能、認証、ストレージが統合されている
-- **React Native対応**: `@supabase/supabase-js`でネイティブアプリから直接アクセス可能
-
-## カレンダー機能（TIMETREE参考）
-
-サイドバーの「カレンダー」から月表示カレンダーを開けます。
-
-- **表示**: 各日にプロジェクト（優先度で色分け）と予定（カラーラベル）をまとめて表示
-- **予定の追加/編集**: 「予定を追加」または日付を選択して追加。タイトル・日付・終日/時刻・カラー・メモを設定
-- **プロジェクト作成**: 選択日から「新規プロジェクト」を開くと、その日付が初期入力される
-- **データ保持**: DB未接続時は予定を `localStorage` に保存。DB接続時は `/api/calendar-events` と同期（`useDatabaseData` 参照）
-
-主要ファイル:
-- `src/components/CalendarView.tsx` — 月カレンダー本体
-- `src/components/EventForm.tsx` — 予定の追加/編集モーダル
-- `src/utils/calendar.ts` — 日付ユーティリティ・カラー・アイテム束ね
+テーブル定義は `worker/src/db/schema.ts`、作成用 SQL は `worker/schema.sql` です。
 
 ## 開発支援スキル（Claude Code）
 
-`.claude/skills/` に UI/UX 設計支援（`ui-ux-pro-max` ほか）と計画立案支援
-（`planning-with-files`）のスキルを同梱しています。Claude Code でこのリポジトリを
-開くと自動的に読み込まれ、システムのバージョンアップ作業を支援します。
-詳細と出典は `.claude/skills/README.md` を参照してください。
+`.claude/skills/` に UI/UX 設計支援（`ui-ux-pro-max` ほか）と計画立案支援（`planning-with-files`）を同梱しています。出典は `.claude/skills/README.md` を参照してください。
 
 ## ライセンス
 

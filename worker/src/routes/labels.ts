@@ -28,7 +28,7 @@ labelRoutes.get('/', async (c) => {
 
 labelRoutes.post('/', async (c) => {
   const body = await c.req.json();
-  const parsed = labelInputSchema.safeParse(body);
+  const parsed = labelInputSchema.extend({ id: z.string().min(1).optional() }).safeParse(body);
   if (!parsed.success) {
     return c.json(fail(parsed.error.message), 400);
   }

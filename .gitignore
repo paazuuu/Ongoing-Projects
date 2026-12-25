@@ -8,3 +8,7 @@ expo-env.d.ts
 # @end expo-cli
 # build output
 dist/
+
+# local worker state / caches
+.wrangler/
+__pycache__/

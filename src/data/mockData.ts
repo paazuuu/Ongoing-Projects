@@ -1,7 +1,7 @@
 import { Member, Project, ExternalPartner, Label, CalendarEvent, Vehicle } from '../types';
+import { addDays, todayKey } from '../lib/dates';
 
-const toDateStr = (offsetDays: number): string =>
-  new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+const toDateStr = (offsetDays: number): string => addDays(todayKey(), offsetDays);
 
 export const mockMembers: Member[] = [
   {
@@ -120,7 +120,7 @@ export const mockProjects: Project[] = [
     customerName: '竹中工務店',
     salesRep: '宇佐美',
     orderType: '一式請負',
-    date: new Date().toISOString().split('T')[0], // 今日
+    date: toDateStr(0), // 今日
     workTime: { start: '09:00', end: '17:00' },
     location: '東京都中央区',
     workContent: '3F内装解体・軽鉄下地組み',
@@ -162,8 +162,8 @@ export const mockProjects: Project[] = [
     customerName: '大阪府 都市整備部',
     salesRep: '徳永',
     orderType: '公共工事',
-    date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 明日
-    endDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 5日後まで（複数日）
+    date: toDateStr(1), // 明日
+    endDate: toDateStr(5), // 5日後まで（複数日）
     workTime: { start: '08:00', end: '16:00' },
     location: '神奈川県横浜市',
     workContent: '路盤整正・アスファルト舗装',
@@ -182,7 +182,7 @@ export const mockProjects: Project[] = [
   {
     id: 'project-3',
     name: '□□マンション 設備点検（請負）',
-    date: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 2日後
+    date: toDateStr(2), // 2日後
     workTime: { start: '10:00', end: '15:00' },
     location: '東京都新宿区',
     workContent: '共用部設備の定期点検・報告書作成',
@@ -201,7 +201,7 @@ export const mockProjects: Project[] = [
   {
     id: 'project-4',
     name: 'D施設 緊急漏水対応',
-    date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 昨日
+    date: toDateStr(-1), // 昨日
     workTime: { start: '14:00', end: '18:00' },
     location: '東京都世田谷区',
     workContent: '給排水管漏水の応急補修',
@@ -239,7 +239,7 @@ export const mockProjects: Project[] = [
   {
     id: 'project-5',
     name: 'E商業施設 外構工事',
-    date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 1週間後
+    date: toDateStr(7), // 1週間後
     workTime: { start: '06:00', end: '12:00' },
     location: '千葉県船橋市',
     workContent: '駐車場舗装・区画線引き',

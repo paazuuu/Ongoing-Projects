@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { Env } from '../bindings';
 import { getDb } from '../db/client';
 import { checklistItems } from '../db/schema';
@@ -19,6 +19,7 @@ const serializeChecklistItem = (row: typeof checklistItems.$inferSelect) => ({
 });
 
 const createSchema = z.object({
+  id: z.string().min(1).optional(),
   content: z.string().min(1),
   sortOrder: z.number().int().default(0),
 });
@@ -35,6 +36,7 @@ checklistRoutes.get('/projects/:projectId/checklist', async (c) => {
     .select()
     .from(checklistItems)
     .where(eq(checklistItems.projectId, c.req.param('projectId')))
+    .orderBy(asc(checklistItems.sortOrder), asc(checklistItems.createdAt))
     .all();
   return c.json(ok(rows.map(serializeChecklistItem)));
 });

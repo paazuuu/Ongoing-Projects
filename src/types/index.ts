@@ -73,19 +73,6 @@ export interface CalendarEvent {
   updatedAt: string;
 }
 
-// カレンダー上で扱う共通イベント（プロジェクト由来 / 予定由来）
-export type CalendarItemKind = 'project' | 'event';
-
-export interface CalendarItem {
-  kind: CalendarItemKind;
-  id: string;
-  date: string;
-  title: string;
-  color: string;
-  timeLabel: string; // 例: "09:00-17:00" または "終日"
-  sortKey: string; // 並び替え用（開始時刻など）
-}
-
 // 予定フォームの入力値
 export interface EventFormData {
   title: string;
@@ -159,68 +146,15 @@ export interface ExternalPartnerAssignment {
   vehicleType?: string; // 車種（傭車）
 }
 
-export interface Assignment {
-  memberId: string;
-  projectId: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-}
-
+// 二重配置（時間が重なる案件）または、不在なのに配置されている状態
 export interface ConflictAlert {
+  id: string;
+  kind: 'double' | 'absence';
   memberId: string;
   memberName: string;
-  conflictingProjects: string[];
-  date: string;
-  timeRange: string;
-}
-
-export interface ProjectFormData {
-  name: string;
-  jobNo: string;
-  customerName: string;
-  salesRep: string;
-  orderType: string;
-  date: string;
-  endDate: string; // 終了日（空文字なら単日）
-  workTimeStart: string;
-  workTimeEnd: string;
-  location: string;
-  workContent: string;
-  requiredMembers: number;
-  notes: string;
-  priority: ProjectPriority;
-  labelIds: string[];
-}
-
-export interface ProjectSaveData {
-  name: string;
-  jobNo?: string;
-  customerName?: string;
-  salesRep?: string;
-  orderType?: string;
-  date: string;
-  endDate?: string;
-  workTime: {
-    start: string;
-    end: string;
-  };
-  location: string;
-  workContent: string;
-  requiredMembers: number;
-  notes: string;
-  priority: ProjectPriority;
-  labelIds: string[];
-  externalPartners: ExternalPartnerAssignment[];
-  leadMemberId?: string;
-}
-
-export interface MemberFormData {
-  name: string;
-  team: string;
-  qualifications: string[];
-  availableHoursStart: string;
-  availableHoursEnd: string;
-  availableAreas: string[];
-  notes: string;
+  projectIds: string[]; // double は2件、absence は1件
+  projectNames: string[];
+  start: string; // 重なりの初日
+  end: string; // 重なりの最終日
+  detail: string; // 時刻や休暇の種別など
 }
