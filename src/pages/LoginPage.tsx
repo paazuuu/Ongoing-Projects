@@ -1,27 +1,17 @@
 import { FormEvent, ReactNode, useState } from 'react';
 import { KeyRound, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
+import { formatCode, joinCodeFromUrl, joinUrl } from '../lib/invite';
+import { isInAppBrowser, isLineBrowser } from '../lib/pwa';
 import { boot, useStore, useUser } from '../store/useStore';
 import { Button } from '../components/ui/button';
 import { Field, Input } from '../components/ui/form';
-
-const JOIN_PREFIX = '#/join/';
-
-export const joinCodeFromUrl = (): string =>
-  window.location.hash.startsWith(JOIN_PREFIX) ? decodeURIComponent(window.location.hash.slice(JOIN_PREFIX.length)) : '';
-
-export const joinUrl = (code: string): string => `${window.location.origin}/${JOIN_PREFIX}${code}`;
-
-/** ABCD-EFGH-… と区切って読みやすくする */
-export const formatCode = (code: string): string => code.replace(/[^0-9a-zA-Z]/g, '').toUpperCase().slice(0, 16).replace(/(.{4})(?=.)/g, '$1-');
 
 const Frame = ({ title, children }: { title: string; children: ReactNode }) => (
   <main className="flex min-h-dvh items-center justify-center p-4">
     <div className="w-full max-w-sm">
       <div className="mb-6 flex items-center gap-3">
-        <span aria-hidden className="flex h-11 w-11 items-end overflow-hidden rounded-xl bg-primary">
-          <span className="h-3.5 w-full" style={{ background: 'repeating-linear-gradient(135deg, #f5b301 0 6px, #1b1f24 6px 12px)' }} />
-        </span>
+        <img src="/icon.svg" alt="" className="h-11 w-11 rounded-xl" />
         <p className="text-sm font-bold leading-snug">工事・請負<br />プロジェクト管理</p>
       </div>
       <div className="rounded-xl border bg-card p-5">
@@ -79,6 +69,13 @@ export const LoginPage = () => {
           ? 'この招待リンクは1回だけ使えます。ふだん使う自分の端末で押してください。'
           : '管理者から届いた招待リンクを開くか、招待コードを入力してください。お持ちでない方は管理者に頼んでください。'}
       </p>
+      {linkCode && isInAppBrowser && (
+        <div role="alert" className="mb-4 rounded-lg bg-warn-soft px-3 py-2.5 text-sm text-warn">
+          <p className="font-bold">ここではまだ押さないでください</p>
+          <p className="mt-1">LINEなどのアプリの中で開いています。SafariやChromeで開き直さないと、次から使えないことがあります。</p>
+          {isLineBrowser && <a href={joinUrl(linkCode)} className="mt-2 inline-block font-bold underline">ふだんのブラウザで開き直す</a>}
+        </div>
+      )}
       {current && <p className="mb-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">いまは{current.name}さんとして使っています。続けると切り替わります。</p>}
       <form onSubmit={submit} className="space-y-4">
         <Field label="招待コード" error={error}>

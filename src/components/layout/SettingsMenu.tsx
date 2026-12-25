@@ -1,12 +1,14 @@
 import { ReactNode, useRef, useState } from 'react';
-import { Check, Download, LogOut, Monitor, Moon, RotateCcw, Smartphone, Sun, Upload } from 'lucide-react';
+import { Check, Download, LogOut, Monitor, Moon, RotateCcw, Smartphone, SquarePlus, Sun, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Theme, useTheme } from '../../lib/theme';
 import { todayKey } from '../../lib/dates';
+import { useInstallState } from '../../lib/pwa';
 import { parseData } from '../../store/storage';
 import { api } from '../../lib/api';
 import { replaceAllData, resetToSample, signOut, snapshot, useIsAdmin, useStore, useUser } from '../../store/useStore';
 import { toastUndo } from '../../store/ui';
+import { startInstall } from '../shared/InstallGuide';
 import { Invite, InviteDialog } from '../shared/InviteDialog';
 import { Confirm, Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/overlay';
 
@@ -31,6 +33,7 @@ export const SettingsMenu = ({ trigger, side = 'top' }: { trigger: ReactNode; si
   const isOnline = useStore((s) => s.mode === 'db');
   const user = useUser();
   const isAdmin = useIsAdmin();
+  const install = useInstallState();
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [deviceInvite, setDeviceInvite] = useState<Invite | null>(null);
@@ -70,6 +73,12 @@ export const SettingsMenu = ({ trigger, side = 'top' }: { trigger: ReactNode; si
             <MenuLabel>{user.name}さん（{user.role === 'admin' ? '管理者' : '作業員'}）</MenuLabel>
             <MenuItem icon={<Smartphone />} disabled={!isOnline} onSelect={() => void addDevice()}>別の端末でも使う</MenuItem>
             <MenuItem icon={<LogOut />} disabled={!isOnline} onSelect={() => setConfirmSignOut(true)}>ログアウト</MenuItem>
+            <MenuSeparator />
+          </>
+        )}
+        {install !== 'installed' && (
+          <>
+            <MenuItem icon={<SquarePlus />} onSelect={() => void startInstall(install)}>ホーム画面に追加</MenuItem>
             <MenuSeparator />
           </>
         )}

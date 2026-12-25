@@ -12,6 +12,7 @@ import { holidayName } from '../utils/holidays';
 import { useActiveMembers, useActiveProjects, useConflicts, useIsAdmin, useStore, useUser } from '../store/useStore';
 import { openEvent } from '../store/ui';
 import { Button } from '../components/ui/button';
+import { InstallBanner } from '../components/shared/InstallGuide';
 import { Badge, EmptyState, PageHeader } from '../components/ui/display';
 import { Segmented, Select } from '../components/ui/form';
 import { ContactIcon, LeaderIcon } from '../components/shared/member';
@@ -172,6 +173,7 @@ export const MySchedulePage = () => {
       </PageHeader>
 
       <div className="mx-auto max-w-2xl space-y-6 p-4 md:p-6">
+        <InstallBanner />
         {mine.length > 0 && (
           <div role="alert" className="rounded-xl bg-danger-soft p-4 text-sm text-danger">
             <p className="flex items-center gap-2 font-bold"><TriangleAlert className="h-4 w-4" />予定が重なっています。管理者に確認してください</p>

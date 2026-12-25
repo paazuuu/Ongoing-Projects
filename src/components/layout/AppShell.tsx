@@ -11,6 +11,7 @@ import { openEvent, openPalette } from '../../store/ui';
 import { Button, buttonClass } from '../ui/button';
 import { Menu, MenuItem, Modal, Tooltip } from '../ui/overlay';
 import { EventDialog } from '../shared/EventDialog';
+import { InstallGuide } from '../shared/InstallGuide';
 import { CommandPalette } from './CommandPalette';
 import { navGroups } from './nav';
 import { SettingsMenu } from './SettingsMenu';
@@ -27,13 +28,7 @@ const readCollapsed = (): boolean => {
 
 const Brand = ({ compact }: { compact?: boolean }) => (
   <span className="flex min-w-0 items-center gap-2.5">
-    <span
-      aria-hidden
-      className="flex h-8 w-8 shrink-0 items-end overflow-hidden rounded-lg bg-primary"
-    >
-      {/* 工事現場の安全縞 */}
-      <span className="h-2.5 w-full" style={{ background: 'repeating-linear-gradient(135deg, #f5b301 0 5px, #1b1f24 5px 10px)' }} />
-    </span>
+    <img src="/icon.svg" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
     {!compact && <span className="truncate text-sm font-bold leading-tight">工事・請負<br />プロジェクト管理</span>}
   </span>
 );
@@ -310,6 +305,7 @@ export const AppShell = () => {
       </div>
       <CommandPalette />
       <EventDialog />
+      <InstallGuide />
     </div>
   );
 };

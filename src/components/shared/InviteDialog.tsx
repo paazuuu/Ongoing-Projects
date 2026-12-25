@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { renderSVG } from 'uqr';
 import { Copy, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatCode, joinUrl } from '../../pages/LoginPage';
+import { formatCode, joinUrl } from '../../lib/invite';
 import { Button } from '../ui/button';
 import { Modal } from '../ui/overlay';
 

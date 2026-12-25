@@ -117,6 +117,8 @@ export const boot = async (): Promise<void> => {
     useStore.setState({ ...(loadDbCache() ?? emptyData()), mode: 'offline', user: loadSession() });
   } else {
     useStore.setState({ ...loadLocal(), mode: 'local' });
+    // この端末が唯一の保存先なので、容量不足などでブラウザに消されないよう頼んでおく
+    void navigator.storage?.persist?.().catch(() => {});
   }
 };
 
