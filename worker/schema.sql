@@ -1,7 +1,8 @@
--- 工事・請負プロジェクト管理 — Cloudflare D1 スキーマ（bootstrap用）
--- 適用: wrangler d1 execute DB --file=./schema.sql --remote  （--local でローカルにも）
--- drizzle-kit を使う場合は `npm run db:generate` → `npm run db:migrate:remote` でも可。
--- src/db/schema.ts と対応。boolean は integer(0/1)、timestamp は integer(ms)。
+/* 工事・請負プロジェクト管理 — Cloudflare D1 スキーマ（bootstrap用）
+   適用: wrangler d1 execute DB --file=./schema.sql --remote  （--local でローカルにも）
+   drizzle-kit を使う場合は `npm run db:generate` → `npm run db:migrate:remote` でも可。
+   src/db/schema.ts と対応。boolean は integer(0/1)、timestamp は integer(ms)。
+   Cloudflare の画面（D1 の Console）に貼り付けても使える。改行が消えても動くよう、コメントにハイフン2つの形式を使わない。 */
 
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,

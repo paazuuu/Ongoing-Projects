@@ -105,11 +105,29 @@ src/
 
 画面と API を1つの Worker から配信します。Cloudflare のアカウントと R2 の有効化が必要です。
 
+**画面だけで進める場合**（main を更新するたびに自動で公開されます）
+
+1. D1 で `ongoing-projects-db`、R2 で `ongoing-projects-attachments` を作る（名前は変えない）
+2. D1 の Console に [`worker/schema.sql`](worker/schema.sql) の中身を貼り付けて実行する
+3. Workers & Pages でこのリポジトリを取り込み、次のように設定する
+
+   | 設定 | 値 |
+   |---|---|
+   | Worker の名前 | `ongoing-projects` |
+   | ブランチ | `main` |
+   | Build command | `npm run build` |
+   | Deploy command | `npm run deploy` |
+   | Root directory | `/`（空欄のまま） |
+
+4. できた Worker の Settings → Variables and Secrets で、`SETUP_CODE` を **Secret** として登録する（20文字以上の、推測されない文字列）
+
+**コマンドで進める場合**
+
 ```bash
 npm install && npm run build                              # 画面を dist/ に作る
 cd worker && npm install
 npx wrangler login
-npx wrangler d1 create ongoing-projects-db                # 出力の database_id を wrangler.toml へ
+npx wrangler d1 create ongoing-projects-db
 npx wrangler r2 bucket create ongoing-projects-attachments
 npx wrangler d1 execute DB --file=./schema.sql --remote
 npx wrangler deploy

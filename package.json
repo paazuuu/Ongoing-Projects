@@ -9,6 +9,7 @@
     "web": "expo start --web",
     "dev": "vite",
     "build": "vite build",
+    "deploy": "npm ci --prefix worker && npm run deploy --prefix worker",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "test": "vitest run src/tests"

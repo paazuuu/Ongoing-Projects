@@ -11,8 +11,8 @@ run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"
+# ID を書かなければ、公開のときに名前でデータベースを探してつなぐ（なければ新しく作る）
 database_name = "ongoing-projects-db"
-database_id = "<run `wrangler d1 create ongoing-projects-db` and paste the id here>"
 
 # 添付ファイルの置き場所。公開設定（r2.dev / カスタムドメイン）は有効にしないこと。
 # 有効にすると、ログインなしでファイルを読めてしまう。
