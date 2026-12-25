@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
-import type { Env } from '../bindings';
-import { getDb, type Db } from '../db/client';
+import type { AppEnv } from '../bindings';
+import type { Db } from '../db/client';
 import {
   projects,
   projectMemberAssignments,
@@ -11,10 +11,12 @@ import {
   projectLabels,
   checklistItems,
 } from '../db/schema';
+import { requireAdmin } from '../lib/auth';
+import { visibleProjectIds } from '../lib/scope';
 import { ok, fail } from '../lib/response';
 import { serializeProject, type ProjectAssociations } from '../lib/serialize';
 
-export const projectRoutes = new Hono<{ Bindings: Env }>();
+export const projectRoutes = new Hono<AppEnv>();
 
 const externalPartnerAssignmentSchema = z.object({
   partnerId: z.string().min(1),
@@ -128,22 +130,23 @@ const loadAllAssociations = async (db: Db): Promise<Map<string, ProjectAssociati
 };
 
 projectRoutes.get('/', async (c) => {
-  const db = getDb(c.env.DB);
-  const rows = await db.select().from(projects).all();
+  const db = c.get('db');
+  const projectIds = await visibleProjectIds(db, c.get('user'));
+  const rows = (await db.select().from(projects).all()).filter((p) => projectIds === null || projectIds.has(p.id));
   const associations = await loadAllAssociations(db);
   return c.json(
     ok(rows.map((row) => serializeProject(row, associations.get(row.id) ?? emptyAssociations())))
   );
 });
 
-projectRoutes.put('/', async (c) => {
+projectRoutes.put('/', requireAdmin, async (c) => {
   const body = await c.req.json();
   const parsed = projectInputSchema.safeParse(body);
   if (!parsed.success) {
     return c.json(fail(parsed.error.message), 400);
   }
   const input = parsed.data;
-  const db = getDb(c.env.DB);
+  const db = c.get('db');
   const now = new Date();
   const id = input.id ?? crypto.randomUUID();
 

@@ -1,12 +1,13 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { Env } from '../bindings';
-import { getDb } from '../db/client';
-import { externalPartners } from '../db/schema';
+import type { AppEnv } from '../bindings';
+import { externalPartners, projectExternalPartnerAssignments } from '../db/schema';
+import { requireAdmin } from '../lib/auth';
+import { visibleProjectIds } from '../lib/scope';
 import { ok, fail } from '../lib/response';
 import { serializeExternalPartner } from '../lib/serialize';
 
-export const externalPartnerRoutes = new Hono<{ Bindings: Env }>();
+export const externalPartnerRoutes = new Hono<AppEnv>();
 
 const partnerInputSchema = z.object({
   id: z.string().min(1).optional(),
@@ -15,19 +16,25 @@ const partnerInputSchema = z.object({
 });
 
 externalPartnerRoutes.get('/', async (c) => {
-  const db = getDb(c.env.DB);
-  const rows = await db.select().from(externalPartners).all();
+  const db = c.get('db');
+  let rows = await db.select().from(externalPartners).all();
+  const projectIds = await visibleProjectIds(db, c.get('user'));
+  if (projectIds) {
+    const links = await db.select().from(projectExternalPartnerAssignments).all();
+    const visible = new Set(links.filter((l) => projectIds.has(l.projectId)).map((l) => l.partnerId));
+    rows = rows.filter((r) => visible.has(r.id));
+  }
   return c.json(ok(rows.map(serializeExternalPartner)));
 });
 
-externalPartnerRoutes.put('/', async (c) => {
+externalPartnerRoutes.put('/', requireAdmin, async (c) => {
   const body = await c.req.json();
   const parsed = partnerInputSchema.safeParse(body);
   if (!parsed.success) {
     return c.json(fail(parsed.error.message), 400);
   }
   const input = parsed.data;
-  const db = getDb(c.env.DB);
+  const db = c.get('db');
   const now = new Date();
 
   const values = {

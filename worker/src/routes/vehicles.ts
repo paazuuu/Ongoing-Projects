@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
-import type { Env } from '../bindings';
-import { getDb } from '../db/client';
-import { vehicles } from '../db/schema';
+import type { AppEnv } from '../bindings';
+import { projectVehicleAssignments, vehicles } from '../db/schema';
+import { requireAdmin } from '../lib/auth';
+import { visibleProjectIds } from '../lib/scope';
 import { ok, fail } from '../lib/response';
 import { serializeVehicle } from '../lib/serialize';
 
-export const vehicleRoutes = new Hono<{ Bindings: Env }>();
+export const vehicleRoutes = new Hono<AppEnv>();
 
 const vehicleInputSchema = z.object({
   id: z.string().min(1).optional(),
@@ -19,19 +20,25 @@ const vehicleInputSchema = z.object({
 });
 
 vehicleRoutes.get('/', async (c) => {
-  const db = getDb(c.env.DB);
-  const rows = await db.select().from(vehicles).all();
+  const db = c.get('db');
+  let rows = await db.select().from(vehicles).all();
+  const projectIds = await visibleProjectIds(db, c.get('user'));
+  if (projectIds) {
+    const links = await db.select().from(projectVehicleAssignments).all();
+    const visible = new Set(links.filter((l) => projectIds.has(l.projectId)).map((l) => l.vehicleId));
+    rows = rows.filter((r) => visible.has(r.id));
+  }
   return c.json(ok(rows.map(serializeVehicle)));
 });
 
-vehicleRoutes.put('/', async (c) => {
+vehicleRoutes.put('/', requireAdmin, async (c) => {
   const body = await c.req.json();
   const parsed = vehicleInputSchema.safeParse(body);
   if (!parsed.success) {
     return c.json(fail(parsed.error.message), 400);
   }
   const input = parsed.data;
-  const db = getDb(c.env.DB);
+  const db = c.get('db');
   const now = new Date();
 
   const values = {
@@ -54,8 +61,8 @@ vehicleRoutes.put('/', async (c) => {
   return c.json(ok(serializeVehicle(row)));
 });
 
-vehicleRoutes.delete('/:id', async (c) => {
-  const db = getDb(c.env.DB);
+vehicleRoutes.delete('/:id', requireAdmin, async (c) => {
+  const db = c.get('db');
   await db.delete(vehicles).where(eq(vehicles.id, c.req.param('id')));
   return c.json(ok(null));
 });

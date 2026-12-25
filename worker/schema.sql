@@ -1,7 +1,8 @@
--- 工事・請負プロジェクト管理 — Cloudflare D1 スキーマ（bootstrap用）
--- 適用: wrangler d1 execute DB --file=./schema.sql --remote  （--local でローカルにも）
--- drizzle-kit を使う場合は `npm run db:generate` → `npm run db:migrate:remote` でも可。
--- src/db/schema.ts と対応。boolean は integer(0/1)、timestamp は integer(ms)。
+/* 工事・請負プロジェクト管理 — Cloudflare D1 スキーマ（bootstrap用）
+   適用: wrangler d1 execute DB --file=./schema.sql --remote  （--local でローカルにも）
+   drizzle-kit を使う場合は `npm run db:generate` → `npm run db:migrate:remote` でも可。
+   src/db/schema.ts と対応。boolean は integer(0/1)、timestamp は integer(ms)。
+   Cloudflare の画面（D1 の Console）に貼り付けても使える。改行が消えても動くよう、コメントにハイフン2つの形式を使わない。 */
 
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,
@@ -16,6 +17,34 @@ CREATE TABLE IF NOT EXISTS members (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  member_id TEXT REFERENCES members(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'worker' CHECK (role IN ('admin', 'worker')),
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS users_member_unique ON users (member_id);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  token_hash TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sessions_token_unique ON sessions (token_hash);
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS invites (
+  code_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS invites_user_idx ON invites (user_id);
 
 CREATE TABLE IF NOT EXISTS external_partners (
   id TEXT PRIMARY KEY,
@@ -102,6 +131,9 @@ CREATE TABLE IF NOT EXISTS attachments (
   file_name TEXT NOT NULL,
   mime_type TEXT NOT NULL,
   size INTEGER NOT NULL,
+  visibility TEXT NOT NULL DEFAULT 'members' CHECK (visibility IN ('members', 'admin')),
+  uploaded_by TEXT,
+  uploaded_by_name TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS attachments_entity_idx ON attachments (entity_type, entity_id);
@@ -132,6 +164,7 @@ CREATE TABLE IF NOT EXISTS checklist_items (
 CREATE TABLE IF NOT EXISTS comments (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  author_id TEXT,
   author_name TEXT,
   body TEXT NOT NULL,
   created_at INTEGER NOT NULL
@@ -147,6 +180,7 @@ CREATE TABLE IF NOT EXISTS calendar_events (
   color TEXT NOT NULL DEFAULT '#3b82f6',
   memo TEXT NOT NULL DEFAULT '',
   event_type TEXT,
+  created_by TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );

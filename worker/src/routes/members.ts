@@ -1,12 +1,13 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { Env } from '../bindings';
-import { getDb } from '../db/client';
-import { members } from '../db/schema';
+import type { AppEnv } from '../bindings';
+import { members, projectMemberAssignments } from '../db/schema';
+import { requireAdmin } from '../lib/auth';
+import { visibleProjectIds } from '../lib/scope';
 import { ok, fail } from '../lib/response';
 import { serializeMember } from '../lib/serialize';
 
-export const memberRoutes = new Hono<{ Bindings: Env }>();
+export const memberRoutes = new Hono<AppEnv>();
 
 const memberInputSchema = z.object({
   id: z.string().min(1).optional(),
@@ -23,19 +24,39 @@ const memberInputSchema = z.object({
 });
 
 memberRoutes.get('/', async (c) => {
-  const db = getDb(c.env.DB);
-  const rows = await db.select().from(members).all();
-  return c.json(ok(rows.map(serializeMember)));
+  const db = c.get('db');
+  const user = c.get('user');
+  const projectIds = await visibleProjectIds(db, user);
+  if (projectIds === null) {
+    const rows = await db.select().from(members).all();
+    return c.json(ok(rows.map(serializeMember)));
+  }
+
+  // 作業員には、自分と、同じ案件に入っている人の「名前と班」だけを返す
+  const assignments = await db.select().from(projectMemberAssignments).all();
+  const visible = new Set(assignments.filter((a) => projectIds.has(a.projectId)).map((a) => a.memberId));
+  if (user.memberId) visible.add(user.memberId);
+  const rows = (await db.select().from(members).all()).filter((m) => visible.has(m.id));
+  return c.json(
+    ok(
+      rows.map((row) => {
+        const full = { ...serializeMember(row), notes: '' }; // 備考は管理者の覚え書きなので本人にも出さない
+        return row.id === user.memberId
+          ? full
+          : { ...full, qualifications: [], availableAreas: [], availableHours: { start: '00:00', end: '23:59' } };
+      })
+    )
+  );
 });
 
-memberRoutes.put('/', async (c) => {
+memberRoutes.put('/', requireAdmin, async (c) => {
   const body = await c.req.json();
   const parsed = memberInputSchema.safeParse(body);
   if (!parsed.success) {
     return c.json(fail(parsed.error.message), 400);
   }
   const input = parsed.data;
-  const db = getDb(c.env.DB);
+  const db = c.get('db');
   const now = new Date();
 
   const values = {

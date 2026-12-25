@@ -68,22 +68,10 @@ export interface CalendarEvent {
   color: string; // 表示色（TIMETREEのカラーラベル相当）
   memo: string;
   memberIds: string[]; // ひも付く作業員（空=全体/共有の予定）
+  createdBy?: string; // 入れた人の利用者ID（作業員は自分で入れた予定だけ直せる）
   eventType?: string; // 勤怠・予定の種別コード（EVENT_TYPES の code。未設定=自由な予定）
   createdAt: string;
   updatedAt: string;
-}
-
-// カレンダー上で扱う共通イベント（プロジェクト由来 / 予定由来）
-export type CalendarItemKind = 'project' | 'event';
-
-export interface CalendarItem {
-  kind: CalendarItemKind;
-  id: string;
-  date: string;
-  title: string;
-  color: string;
-  timeLabel: string; // 例: "09:00-17:00" または "終日"
-  sortKey: string; // 並び替え用（開始時刻など）
 }
 
 // 予定フォームの入力値
@@ -112,6 +100,7 @@ export interface ChecklistItem {
 export interface Comment {
   id: string;
   projectId: string;
+  authorId?: string | null;
   authorName: string | null;
   body: string;
   createdAt: string;
@@ -159,68 +148,44 @@ export interface ExternalPartnerAssignment {
   vehicleType?: string; // 車種（傭車）
 }
 
-export interface Assignment {
-  memberId: string;
-  projectId: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-}
-
+// 二重配置（時間が重なる案件）または、不在なのに配置されている状態
 export interface ConflictAlert {
+  id: string;
+  kind: 'double' | 'absence';
   memberId: string;
   memberName: string;
-  conflictingProjects: string[];
-  date: string;
-  timeRange: string;
+  projectIds: string[]; // double は2件、absence は1件
+  projectNames: string[];
+  start: string; // 重なりの初日
+  end: string; // 重なりの最終日
+  detail: string; // 時刻や休暇の種別など
 }
 
-export interface ProjectFormData {
+// ログインしている人。admin=管理者（すべて）/ worker=作業員（自分の案件と予定だけ）
+export interface SessionUser {
+  id: string;
   name: string;
-  jobNo: string;
-  customerName: string;
-  salesRep: string;
-  orderType: string;
-  date: string;
-  endDate: string; // 終了日（空文字なら単日）
-  workTimeStart: string;
-  workTimeEnd: string;
-  location: string;
-  workContent: string;
-  requiredMembers: number;
-  notes: string;
-  priority: ProjectPriority;
-  labelIds: string[];
+  role: 'admin' | 'worker';
+  memberId: string | null;
 }
 
-export interface ProjectSaveData {
-  name: string;
-  jobNo?: string;
-  customerName?: string;
-  salesRep?: string;
-  orderType?: string;
-  date: string;
-  endDate?: string;
-  workTime: {
-    start: string;
-    end: string;
-  };
-  location: string;
-  workContent: string;
-  requiredMembers: number;
-  notes: string;
-  priority: ProjectPriority;
-  labelIds: string[];
-  externalPartners: ExternalPartnerAssignment[];
-  leadMemberId?: string;
+// 利用者管理の一覧
+export interface Account extends SessionUser {
+  deviceCount: number;
+  lastSeenAt: string | null;
+  inviteExpiresAt: string | null;
 }
 
-export interface MemberFormData {
-  name: string;
-  team: string;
-  qualifications: string[];
-  availableHoursStart: string;
-  availableHoursEnd: string;
-  availableAreas: string[];
-  notes: string;
+export type AttachmentVisibility = 'members' | 'admin';
+
+export interface Attachment {
+  id: string;
+  projectId: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  visibility: AttachmentVisibility; // members=案件のメンバーも見られる / admin=管理者のみ
+  uploadedBy: string | null;
+  uploadedByName: string;
+  createdAt: string;
 }
