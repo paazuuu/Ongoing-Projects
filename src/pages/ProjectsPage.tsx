@@ -8,7 +8,7 @@ import { projectDateRange } from '../utils/availability';
 import { applyProjectFilter, emptyProjectFilter } from '../utils/projectFilter';
 import { headcount } from '../utils/staffing';
 import { WORKFLOW_STATUSES } from '../utils/workflowStatus';
-import { updateProject, useActiveMembers, useActiveProjects, useStore } from '../store/useStore';
+import { updateProject, useActiveMembers, useActiveProjects, useIsAdmin, useStore } from '../store/useStore';
 import { toastUndo } from '../store/ui';
 import { Button, buttonClass } from '../components/ui/button';
 import { EmptyState, PageHeader } from '../components/ui/display';
@@ -34,12 +34,13 @@ export const ProjectsPage = () => {
   const [params, setParams] = useSearchParams();
   const allProjects = useStore((s) => s.projects);
   const active = useActiveProjects();
+  const isAdmin = useIsAdmin();
   const members = useActiveMembers();
   const labels = useStore((s) => s.labels);
   const [filter, setFilter] = useState(emptyProjectFilter);
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'date', asc: true });
   const raw = params.get('view');
-  const scope: Scope = raw === 'past' || raw === 'deleted' ? raw : 'current';
+  const scope: Scope = raw === 'past' || (raw === 'deleted' && isAdmin) ? raw : 'current';
 
   const rows = useMemo(() => {
     const today = todayKey();
@@ -69,17 +70,19 @@ export const ProjectsPage = () => {
 
   return (
     <>
-      <PageHeader title="案件一覧">
+      <PageHeader title={isAdmin ? '案件一覧' : '自分の案件'}>
         <Segmented
           label="表示する案件"
           value={scope}
           onChange={(v) => setParams(v === 'current' ? {} : { view: v }, { replace: true })}
-          options={[{ value: 'current', label: '今後・進行中' }, { value: 'past', label: '過去' }, { value: 'deleted', label: '削除済み' }]}
+          options={[{ value: 'current', label: '今後・進行中' }, { value: 'past', label: '過去' }, ...(isAdmin ? [{ value: 'deleted' as const, label: '削除済み' }] : [])]}
         />
-        <Link to="/projects/new" className={buttonClass('primary')}>
-          <FolderPlus />
-          案件を作る
-        </Link>
+        {isAdmin && (
+          <Link to="/projects/new" className={buttonClass('primary')}>
+            <FolderPlus />
+            案件を作る
+          </Link>
+        )}
       </PageHeader>
       <ProjectFilterBar filter={filter} onChange={setFilter} count={rows.length} />
 

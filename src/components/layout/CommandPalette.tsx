@@ -5,11 +5,11 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { CalendarPlus, FolderPlus, Search } from 'lucide-react';
 import { formatRange } from '../../lib/dates';
 import { projectDateRange } from '../../utils/availability';
-import { useActiveMembers, useActiveProjects } from '../../store/useStore';
+import { useActiveMembers, useActiveProjects, useIsAdmin } from '../../store/useStore';
 import { openEvent, useUi } from '../../store/ui';
 import { MemberAvatar } from '../shared/member';
 import { ProjectDot } from '../shared/project';
-import { NAV_GROUPS } from './nav';
+import { navGroups } from './nav';
 
 const close = () => useUi.setState({ paletteOpen: false });
 
@@ -34,6 +34,7 @@ export const CommandPalette = () => {
   const navigate = useNavigate();
   const projects = useActiveProjects();
   const members = useActiveMembers();
+  const isAdmin = useIsAdmin();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -65,7 +66,7 @@ export const CommandPalette = () => {
               <Search className="h-4 w-4 text-muted-foreground" />
               <Command.Input
                 autoFocus
-                placeholder="案件名・JOB No.・顧客・作業員・画面を検索"
+                placeholder={isAdmin ? '案件名・JOB No.・顧客・作業員・画面を検索' : '案件名・JOB No.・顧客・画面を検索'}
                 className="h-12 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
               />
             </div>
@@ -92,7 +93,7 @@ export const CommandPalette = () => {
                   );
                 })}
               </Command.Group>
-              <Command.Group heading="作業員" className={groupClass}>
+              {isAdmin && <Command.Group heading="作業員" className={groupClass}>
                 {members.map((m) => (
                   <Item
                     key={m.id}
@@ -104,19 +105,21 @@ export const CommandPalette = () => {
                     <span className="text-xs text-muted-foreground">{m.team}</span>
                   </Item>
                 ))}
-              </Command.Group>
+              </Command.Group>}
               <Command.Group heading="操作" className={groupClass}>
-                <Item value="新しい案件を作る 新規プロジェクト" onSelect={() => navigate('/projects/new')}>
-                  <FolderPlus />
-                  新しい案件を作る
-                </Item>
+                {isAdmin && (
+                  <Item value="新しい案件を作る 新規プロジェクト" onSelect={() => navigate('/projects/new')}>
+                    <FolderPlus />
+                    新しい案件を作る
+                  </Item>
+                )}
                 <Item value="予定・休みを入れる 勤怠 年休" onSelect={() => openEvent({})}>
                   <CalendarPlus />
                   予定・休みを入れる
                 </Item>
               </Command.Group>
               <Command.Group heading="画面" className={groupClass}>
-                {NAV_GROUPS.flatMap((g) => g.items).map((n) => (
+                {navGroups(isAdmin).flatMap((g) => g.items).map((n) => (
                   <Item key={n.to} value={`${n.label} 画面`} onSelect={() => navigate(n.to)}>
                     <n.icon />
                     {n.label}

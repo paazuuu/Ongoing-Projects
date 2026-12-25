@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, Car, Clock, MapPin, TriangleAlert } from 'lucide-react';
+import { CalendarPlus, Car, Clock, MapPin, Paperclip, TriangleAlert } from 'lucide-react';
 import { CalendarEvent, Member, Project } from '../types';
 import { cn } from '../lib/cn';
 import { addDays, eachDay, formatDay, formatRange, relativeDay, todayKey } from '../lib/dates';
@@ -9,7 +9,7 @@ import { formatEventTimeLabel } from '../utils/calendar';
 import { memberTime } from '../utils/conflicts';
 import { getEventType } from '../utils/eventTypes';
 import { holidayName } from '../utils/holidays';
-import { useActiveMembers, useActiveProjects, useConflicts, useStore } from '../store/useStore';
+import { useActiveMembers, useActiveProjects, useConflicts, useIsAdmin, useStore, useUser } from '../store/useStore';
 import { openEvent } from '../store/ui';
 import { Button } from '../components/ui/button';
 import { Badge, EmptyState, PageHeader } from '../components/ui/display';
@@ -70,6 +70,10 @@ const JobCard = ({ project, me, dateKey }: { project: Project; me: Member; dateK
           {mates.length > 0 && <div className="flex gap-2"><dt className="w-20 shrink-0 text-muted-foreground">ほかの人</dt><dd>{mates.map((m) => m.name).join('、')}</dd></div>}
           {cars.length > 0 && <div className="flex gap-2"><dt className="flex w-20 shrink-0 items-center gap-1 text-muted-foreground"><Car className="h-3.5 w-3.5" />車両</dt><dd>{cars.map((v) => `${v.name}${v.plateNumber ? `（${v.plateNumber}）` : ''}`).join('、')}</dd></div>}
         </dl>
+        <Link to={`/projects/${project.id}#files`} className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted">
+          <Paperclip className="h-4 w-4 text-muted-foreground" />
+          図面・資料を見る
+        </Link>
       </div>
     </article>
   );
@@ -95,7 +99,11 @@ export const MySchedulePage = () => {
   const members = useActiveMembers();
   const events = useStore((s) => s.calendarEvents);
   const conflicts = useConflicts();
-  const [meId, setMeId] = useState(readMe);
+  const user = useUser();
+  const isAdmin = useIsAdmin();
+  const [chosenId, setMeId] = useState(readMe);
+  // 作業員は本人に固定。管理者は、まず自分、選べばほかの人も見られる
+  const meId = isAdmin ? chosenId || (user?.memberId ?? '') : user?.memberId ?? '';
   const [scope, setScope] = useState<'future' | 'past'>('future');
   const today = todayKey();
   const me = members.find((m) => m.id === meId);
@@ -126,6 +134,10 @@ export const MySchedulePage = () => {
 
   const mine = conflicts.filter((c) => c.memberId === meId && c.end >= today);
 
+  if (!me && !isAdmin) {
+    return <EmptyState title="あなたの作業員登録が見つかりません">管理者に確認してください。</EmptyState>;
+  }
+
   if (!me) {
     return (
       <>
@@ -152,9 +164,9 @@ export const MySchedulePage = () => {
   return (
     <>
       <PageHeader title={`${me.name}さんの予定`}>
-        <Select aria-label="表示する人" value={me.id} onChange={(e) => choose(e.target.value)} className="w-40">
+        {isAdmin && <Select aria-label="表示する人" value={me.id} onChange={(e) => choose(e.target.value)} className="w-40">
           {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </Select>
+        </Select>}
         <Segmented label="期間" value={scope} onChange={setScope} options={[{ value: 'future', label: 'これから' }, { value: 'past', label: '過去' }]} />
         <Button onClick={() => openEvent({ memberIds: [me.id] })}><CalendarPlus />休みを入れる</Button>
       </PageHeader>

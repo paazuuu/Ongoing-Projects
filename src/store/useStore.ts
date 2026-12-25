@@ -1,27 +1,33 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import { toast } from 'sonner';
 import {
-  CalendarEvent, ChecklistItem, Comment, ExternalPartner, Label, Member, Project, Vehicle,
+  CalendarEvent, ChecklistItem, Comment, ExternalPartner, Label, Member, Project, SessionUser, Vehicle,
 } from '../types';
-import { api, isApiAvailable } from '../lib/api';
+import { api, isApiAvailable, setSignedOutHandler } from '../lib/api';
 import { newId } from '../lib/id';
 import { findConflicts } from '../utils/conflicts';
-import { AppData, DATA_KEYS, emptyData, loadDbCache, loadLocal, sampleData, saveDbCache, saveLocal } from './storage';
-import { enqueue, hasPendingChanges, useSync } from './sync';
+import {
+  AppData, clearPersonalData, DATA_KEYS, emptyData, loadDbCache, loadLocal, loadSession, sampleData, saveDbCache,
+  saveLocal, saveSession,
+} from './storage';
+import { discardPending, enqueue, flush, hasPendingChanges, setRejectedHandler, useSync } from './sync';
 
 /**
  * loading: 起動中 / local: この端末に保存 / db: サーバーに保存 /
- * offline: 前回はDBに接続していたが今は繋がらない（閲覧のみ）
+ * offline: 前回はDBに接続していたが今は繋がらない（閲覧のみ） / signedOut: ログインが必要
  */
-export type Mode = 'loading' | 'local' | 'db' | 'offline';
+export type Mode = 'loading' | 'local' | 'db' | 'offline' | 'signedOut';
 
 interface Store extends AppData {
   mode: Mode;
+  user: SessionUser | null; // local のときは null（端末の持ち主が全部を操作できる）
+  needsSetup: boolean; // 管理者がまだ1人もいない
 }
 
 const LAST_MODE_KEY = 'koji-last-mode';
 
-export const useStore = create<Store>(() => ({ ...emptyData(), mode: 'loading' }));
+export const useStore = create<Store>(() => ({ ...emptyData(), mode: 'loading', user: null, needsSetup: false }));
 
 const now = (): string => new Date().toISOString();
 const get = useStore.getState;
@@ -30,6 +36,14 @@ export const snapshot = (): AppData => {
   const state = get();
   return Object.fromEntries(DATA_KEYS.map((k) => [k, state[k]])) as unknown as AppData;
 };
+
+// 画面に出ている内容が実際とずれるので、読み込み直して正しい状態に戻す
+setRejectedHandler((message) => {
+  toast.error(`保存できませんでした: ${message}`);
+  void boot();
+});
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 // ---- 起動と保存 -------------------------------------------------------------
 
@@ -61,12 +75,38 @@ const loadFromDb = async (): Promise<AppData> => {
   return { members, projects, externalPartners, labels, calendarEvents, vehicles, checklists: {}, comments: {} };
 };
 
+/** 画面とこの端末から、見えていたデータをすべて消す */
+const toSignedOut = (needsSetup = false): void => {
+  discardPending();
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  clearPersonalData();
+  useStore.setState({ ...emptyData(), mode: 'signedOut', user: null, needsSetup });
+};
+
+setSignedOutHandler(() => {
+  if (get().mode === 'db') toSignedOut();
+});
+
+export const signOut = async (): Promise<void> => {
+  await flush();
+  await api.post('/api/auth/logout', {});
+  toSignedOut();
+};
+
 export const boot = async (): Promise<void> => {
   if (await isApiAvailable()) {
     try {
-      const data = await loadFromDb();
-      useStore.setState({ ...data, mode: 'db' });
+      const { user, needsSetup } = await api.get<{ user: SessionUser | null; needsSetup: boolean }>('/api/auth/me');
       rememberMode('db');
+      if (!user) {
+        toSignedOut(needsSetup);
+        return;
+      }
+      const data = await loadFromDb();
+      saveSession(user);
+      useStore.setState({ ...data, mode: 'db', user, needsSetup: false });
+      saveDbCache(data);
       return;
     } catch {
       // 読み込みに失敗したら下の offline / local に進む
@@ -74,13 +114,11 @@ export const boot = async (): Promise<void> => {
   }
   if (lastModeWasDb()) {
     // ここで端末内のデータに切り替えると、別のデータを本物と誤解して編集してしまう
-    useStore.setState({ ...(loadDbCache() ?? emptyData()), mode: 'offline' });
+    useStore.setState({ ...(loadDbCache() ?? emptyData()), mode: 'offline', user: loadSession() });
   } else {
     useStore.setState({ ...loadLocal(), mode: 'local' });
   }
 };
-
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 const writeToDevice = (): void => {
   clearTimeout(saveTimer);
@@ -97,7 +135,7 @@ const writeToDevice = (): void => {
 };
 
 useStore.subscribe((state, prev) => {
-  if (state.mode === 'loading' || state.mode === 'offline') return;
+  if (state.mode !== 'local' && state.mode !== 'db') return;
   if (DATA_KEYS.every((k) => state[k] === prev[k])) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(writeToDevice, 200);
@@ -117,7 +155,7 @@ const push = (key: string, job: () => Promise<unknown>): void => {
 };
 
 /** 閲覧のみのときは変更させない */
-export const isReadOnly = (): boolean => get().mode === 'offline' || get().mode === 'loading';
+export const isReadOnly = (): boolean => get().mode !== 'local' && get().mode !== 'db';
 
 // ---- 一覧の共通操作 ---------------------------------------------------------
 
@@ -223,7 +261,8 @@ export const createLabel = (name: string, color: string): Label | null => {
 
 export const saveEvent = (event: CalendarEvent): void => {
   if (isReadOnly()) return;
-  useStore.setState((s) => ({ calendarEvents: upsert(s.calendarEvents, { ...event, updatedAt: now() }) }));
+  const createdBy = get().calendarEvents.find((e) => e.id === event.id)?.createdBy ?? event.createdBy ?? get().user?.id;
+  useStore.setState((s) => ({ calendarEvents: upsert(s.calendarEvents, { ...event, createdBy, updatedAt: now() }) }));
   push(`events:${event.id}`, () => api.put(`/api/calendar-events/${event.id}`, event));
 };
 
@@ -278,16 +317,18 @@ export const deleteChecklistItem = (item: ChecklistItem): void => {
   push(`checklist:${item.id}`, () => api.delete(`/api/checklist/${item.id}`));
 };
 
-export const addComment = (projectId: string, authorName: string, body: string): void => {
+export const addComment = (projectId: string, typedName: string, body: string): void => {
   if (isReadOnly()) return;
+  const { user } = get();
+  const authorName = user?.name ?? typedName; // ログイン中は本人の名前を使う
   const comment: Comment = {
-    id: newId('comment'), projectId, authorName: authorName || null, body, createdAt: now(),
+    id: newId('comment'), projectId, authorId: user?.id, authorName: authorName || null, body, createdAt: now(),
   };
   useStore.setState((s) => ({
     comments: { ...s.comments, [projectId]: [comment, ...(s.comments[projectId] ?? [])] },
   }));
   push(`comment-add:${comment.id}`, () =>
-    api.post(`/api/projects/${projectId}/comments`, { id: comment.id, authorName: comment.authorName, body })
+    api.post(`/api/projects/${projectId}/comments`, { id: comment.id, body })
   );
 };
 
@@ -309,6 +350,14 @@ export const replaceAllData = (data: AppData): void => {
 };
 
 export const resetToSample = (): void => replaceAllData(sampleData());
+
+// ---- 権限 -------------------------------------------------------------------
+// ここは画面の出し分け用。実際の制限はサーバー（worker/src/lib/scope.ts ほか）で行う
+
+export const useUser = (): SessionUser | null => useStore((s) => s.user);
+
+/** 全体を見て編集できる人か（端末内だけで使うときは制限しない） */
+export const useIsAdmin = (): boolean => useStore((s) => (s.user ? s.user.role === 'admin' : s.mode === 'local'));
 
 // ---- 画面用のセレクタ -------------------------------------------------------
 

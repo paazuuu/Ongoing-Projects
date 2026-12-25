@@ -15,6 +15,40 @@ export const members = sqliteTable('members', {
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),
 });
 
+// 利用者（ログインできる人）。作業員マスタの人と結び付くか、名前だけの管理者
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  memberId: text('member_id').references(() => members.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  role: text('role', { enum: ['admin', 'worker'] }).notNull().default('worker'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),
+}, (t) => ({
+  memberUnique: uniqueIndex('users_member_unique').on(t.memberId),
+}));
+
+// 端末ごとのログイン。合言葉そのものは保存せず、ハッシュだけを持つ
+export const sessions = sqliteTable('sessions', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  tokenHash: text('token_hash').notNull(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  device: text('device').notNull().default(''),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),
+  lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }).notNull(),
+  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+}, (t) => ({
+  tokenUnique: uniqueIndex('sessions_token_unique').on(t.tokenHash),
+  userIdx: index('sessions_user_idx').on(t.userId),
+}));
+
+// 1回だけ使える招待コード
+export const invites = sqliteTable('invites', {
+  codeHash: text('code_hash').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+}, (t) => ({
+  userIdx: index('invites_user_idx').on(t.userId),
+}));
+
 export const externalPartners = sqliteTable('external_partners', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   name: text('name').notNull(),
@@ -109,6 +143,7 @@ export const calendarEvents = sqliteTable('calendar_events', {
   color: text('color').notNull().default('#3b82f6'),
   memo: text('memo').notNull().default(''),
   eventType: text('event_type'),
+  createdBy: text('created_by'), // 作業員は自分で入れた予定だけを直せる
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),
 }, (t) => ({
@@ -130,6 +165,10 @@ export const attachments = sqliteTable('attachments', {
   fileName: text('file_name').notNull(),
   mimeType: text('mime_type').notNull(),
   size: integer('size').notNull(),
+  // members: その案件に入っている人も見られる / admin: 管理者だけ
+  visibility: text('visibility', { enum: ['members', 'admin'] }).notNull().default('members'),
+  uploadedBy: text('uploaded_by'),
+  uploadedByName: text('uploaded_by_name').notNull().default(''),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),
 }, (t) => ({
   entityIdx: index('attachments_entity_idx').on(t.entityType, t.entityId),
@@ -162,6 +201,7 @@ export const checklistItems = sqliteTable('checklist_items', {
 export const comments = sqliteTable('comments', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  authorId: text('author_id'),
   authorName: text('author_name'),
   body: text('body').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),

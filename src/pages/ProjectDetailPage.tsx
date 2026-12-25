@@ -19,7 +19,7 @@ import { vehicleCategoryLabel } from '../utils/vehicles';
 import { WORKFLOW_STATUSES, workflowStatusLabel } from '../utils/workflowStatus';
 import {
   assignMember, loadProjectExtras, saveProject, swapMember, unassignMember, updateProject, useActiveMembers,
-  useActiveProjects, useConflicts, useStore,
+  useActiveProjects, useConflicts, useIsAdmin, useStore,
 } from '../store/useStore';
 import { toastUndo } from '../store/ui';
 import { Button, buttonClass } from '../components/ui/button';
@@ -28,8 +28,9 @@ import { Input, SearchInput, Segmented, Select } from '../components/ui/form';
 import { Menu, MenuItem, MenuSeparator, Modal } from '../components/ui/overlay';
 import { LabelPicker } from '../components/shared/LabelPicker';
 import { matchesMember } from '../components/shared/MemberPicker';
-import { MemberAvatar } from '../components/shared/member';
-import { Headcount, ProjectDot } from '../components/shared/project';
+import { ContactIcon, LeaderIcon, MemberAvatar } from '../components/shared/member';
+import { Attachments } from '../components/shared/Attachments';
+import { Headcount, LabelTags, PriorityMark, ProjectDot, StatusBadge } from '../components/shared/project';
 import { Checklist, Comments } from '../components/shared/ProjectNotes';
 
 const Fact = ({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) => (
@@ -369,12 +370,54 @@ const Staffing = ({ project }: { project: Project }) => {
   );
 };
 
+/** 作業員向け。誰と行くか、誰が連絡係かを見るだけ */
+const CrewList = ({ project }: { project: Project }) => {
+  const members = useActiveMembers();
+  const crew = members.filter((m) => project.assignedMembers.includes(m.id));
+  return (
+    <Section title={`一緒に入る人 ${crew.length}名`} bodyClassName="divide-y p-0">
+      {crew.map((m) => {
+        const time = memberTime(project, m.id);
+        const code = project.memberRoleCodes?.[m.id];
+        return (
+          <div key={m.id} className="flex items-center gap-3 px-4 py-2.5">
+            <MemberAvatar member={m} />
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+                {m.name}
+                {project.leadMemberId === m.id && <Badge tone="warn"><LeaderIcon />リーダー</Badge>}
+                {project.contactMemberId === m.id && <Badge tone="warn"><ContactIcon />連絡係</Badge>}
+                {code && <span className="rounded bg-foreground px-1 text-xs font-bold text-background">{code}</span>}
+              </span>
+              <span className="block text-xs text-muted-foreground">{m.team}</span>
+            </span>
+            <span className="text-sm tabular-nums">{time.start}〜{time.end}</span>
+          </div>
+        );
+      })}
+    </Section>
+  );
+};
+
 const Vehicles = ({ project }: { project: Project }) => {
   const vehicles = useStore((s) => s.vehicles);
   const projects = useActiveProjects();
   const range = projectDateRange(project);
+  const isAdmin = useIsAdmin();
   const assigned = project.assignedVehicleIds ?? [];
   const list = vehicles.filter((v) => v.isActive || assigned.includes(v.id));
+
+  if (!isAdmin) {
+    const mine = vehicles.filter((v) => assigned.includes(v.id));
+    return (
+      <Section title={<><Car className="h-4 w-4 text-muted-foreground" />社有車両</>}>
+        {mine.length === 0 && <p className="text-sm text-muted-foreground">車両の割り当てはありません</p>}
+        <ul className="space-y-1.5">
+          {mine.map((v) => <li key={v.id} className="text-sm"><span className="font-medium">{v.name}</span><span className="ml-2 text-muted-foreground">{vehicleCategoryLabel(v.category)}　{v.plateNumber}</span></li>)}
+        </ul>
+      </Section>
+    );
+  }
 
   const toggle = (id: string) =>
     updateProject(project.id, (p) => {
@@ -411,8 +454,9 @@ const Vehicles = ({ project }: { project: Project }) => {
 
 const Externals = ({ project }: { project: Project }) => {
   const partners = useStore((s) => s.externalPartners);
+  const isAdmin = useIsAdmin();
   return (
-    <Section title="社外の戦力（下請・傭車）" action={<Link to={`/projects/${project.id}/edit#external`} className="text-sm text-primary hover:underline">編集</Link>} bodyClassName={project.externalPartners.length ? 'divide-y p-0' : ''}>
+    <Section title="社外の戦力（下請・傭車）" action={isAdmin && <Link to={`/projects/${project.id}/edit#external`} className="text-sm text-primary hover:underline">編集</Link>} bodyClassName={project.externalPartners.length ? 'divide-y p-0' : ''}>
       {project.externalPartners.length === 0 && <p className="text-sm text-muted-foreground">下請・傭車の手配はありません</p>}
       {project.externalPartners.map((a) => {
         const isVehicle = a.kind === 'hired_vehicle';
@@ -441,6 +485,8 @@ export const ProjectDetailPage = () => {
   const navigate = useNavigate();
   const project = useStore((s) => s.projects.find((p) => p.id === id));
   const mode = useStore((s) => s.mode);
+  const labels = useStore((s) => s.labels);
+  const isAdmin = useIsAdmin();
 
   useEffect(() => {
     if (mode === 'db' && id) {
@@ -451,7 +497,7 @@ export const ProjectDetailPage = () => {
   if (!project || !project.isActive) {
     return (
       <EmptyState title="この案件は見つかりません" action={<Link to="/projects" className={buttonClass()}>案件一覧へ</Link>}>
-        削除された案件は、案件一覧の「削除済み」から復元できます。
+        {isAdmin ? '削除された案件は、案件一覧の「削除済み」から復元できます。' : '削除されたか、あなたの担当から外れた可能性があります。'}
       </EmptyState>
     );
   }
@@ -474,7 +520,7 @@ export const ProjectDetailPage = () => {
             <ChevronLeft />
             戻る
           </Button>
-          <div className="flex items-center gap-1.5">
+          {isAdmin && <div className="flex items-center gap-1.5">
             <Link to={`/projects/${project.id}/edit`} className={buttonClass('secondary', 'sm')}><Pencil />編集</Link>
             <Menu trigger={<Button size="icon-sm" aria-label="その他の操作"><Ellipsis /></Button>}>
               <MenuItem icon={<Copy />} onSelect={() => navigate(`/projects/new?copy=${project.id}`)}>この案件を写して作る</MenuItem>
@@ -482,7 +528,7 @@ export const ProjectDetailPage = () => {
               <MenuSeparator />
               <MenuItem icon={<Trash2 />} danger onSelect={remove}>削除</MenuItem>
             </Menu>
-          </div>
+          </div>}
         </div>
 
         <div className="mt-1 flex gap-3">
@@ -496,7 +542,14 @@ export const ProjectDetailPage = () => {
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {!isAdmin && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <StatusBadge status={project.workflowStatus} />
+            <PriorityMark priority={project.priority} />
+            <LabelTags labels={labels} ids={project.labelIds} />
+          </div>
+        )}
+        {isAdmin && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           <Segmented<ProjectWorkflowStatus>
             label="進み具合"
             value={project.workflowStatus}
@@ -512,7 +565,7 @@ export const ProjectDetailPage = () => {
             </Select>
           </label>
           <LabelPicker selected={project.labelIds} onChange={(labelIds) => updateProject(project.id, { labelIds })} />
-        </div>
+        </div>}
       </header>
 
       <div className="mx-auto max-w-[1400px] space-y-4 p-4 md:p-6">
@@ -541,9 +594,10 @@ export const ProjectDetailPage = () => {
           </dl>
         </section>
 
-        <Staffing project={project} />
+        {isAdmin ? <Staffing project={project} /> : <CrewList project={project} />}
 
         <div className="grid gap-4 lg:grid-cols-2">
+          <Attachments projectId={project.id} />
           <Externals project={project} />
           <Vehicles project={project} />
           <Checklist projectId={project.id} />

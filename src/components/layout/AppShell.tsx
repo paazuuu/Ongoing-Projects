@@ -2,17 +2,17 @@ import { ReactNode, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarDays, CalendarPlus, ChevronsLeft, ChevronsRight, CircleAlert, CloudOff, FolderPlus, HardDrive, Home,
-  LoaderCircle, Menu as MenuIcon, Plus, Search, Settings, SquareUserRound, Cloud,
+  FolderKanban, LoaderCircle, Menu as MenuIcon, Plus, Search, Settings, SquareUserRound, Cloud,
 } from 'lucide-react';
 import { cn } from '../../lib/cn';
-import { boot, useStore } from '../../store/useStore';
+import { boot, useIsAdmin, useStore } from '../../store/useStore';
 import { flush, useSync } from '../../store/sync';
 import { openEvent, openPalette } from '../../store/ui';
 import { Button, buttonClass } from '../ui/button';
 import { Menu, MenuItem, Modal, Tooltip } from '../ui/overlay';
 import { EventDialog } from '../shared/EventDialog';
 import { CommandPalette } from './CommandPalette';
-import { NAV_GROUPS } from './nav';
+import { navGroups } from './nav';
 import { SettingsMenu } from './SettingsMenu';
 
 const COLLAPSED_KEY = 'koji-sidebar-collapsed';
@@ -61,13 +61,16 @@ const SaveStatus = ({ compact }: { compact?: boolean }) => {
 
 const NewMenu = ({ trigger, side = 'bottom' }: { trigger: ReactNode; side?: 'top' | 'bottom' }) => {
   const navigate = useNavigate();
+  const isAdmin = useIsAdmin();
   return (
     <Menu trigger={trigger} align="start" side={side}>
-      <MenuItem icon={<FolderPlus />} onSelect={() => navigate('/projects/new')}>
-        案件を作る
-      </MenuItem>
+      {isAdmin && (
+        <MenuItem icon={<FolderPlus />} onSelect={() => navigate('/projects/new')}>
+          案件を作る
+        </MenuItem>
+      )}
       <MenuItem icon={<CalendarPlus />} onSelect={() => openEvent({})}>
-        予定・休みを入れる
+        {isAdmin ? '予定・休みを入れる' : '自分の休み・予定を入れる'}
       </MenuItem>
     </Menu>
   );
@@ -75,6 +78,7 @@ const NewMenu = ({ trigger, side = 'bottom' }: { trigger: ReactNode; side?: 'top
 
 const Sidebar = () => {
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const isAdmin = useIsAdmin();
 
   const toggle = () => {
     setCollapsed(!collapsed);
@@ -108,7 +112,7 @@ const Sidebar = () => {
       </div>
 
       <nav aria-label="メインメニュー" className="scroll-thin flex-1 space-y-4 overflow-y-auto px-3 py-2">
-        {NAV_GROUPS.map((group) => (
+        {navGroups(isAdmin).map((group) => (
           <div key={group.title}>
             {!collapsed && <p className="px-2.5 pb-1 text-xs text-muted-foreground">{group.title}</p>}
             <ul className="space-y-0.5">
@@ -171,6 +175,7 @@ const Sidebar = () => {
 
 const MobileBar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const isAdmin = useIsAdmin();
   const tab = 'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px]';
   const link = ({ isActive }: { isActive: boolean }) =>
     cn(tab, isActive ? 'font-bold text-primary' : 'text-muted-foreground');
@@ -181,14 +186,22 @@ const MobileBar = () => {
         aria-label="メインメニュー"
         className="flex shrink-0 items-center border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
       >
-        <NavLink to="/" end className={link}>
-          <Home className="h-5 w-5" />
-          ホーム
-        </NavLink>
+        {isAdmin && (
+          <NavLink to="/" end className={link}>
+            <Home className="h-5 w-5" />
+            ホーム
+          </NavLink>
+        )}
         <NavLink to="/me" className={link}>
           <SquareUserRound className="h-5 w-5" />
           自分の予定
         </NavLink>
+        {!isAdmin && (
+          <NavLink to="/projects" className={link}>
+            <FolderKanban className="h-5 w-5" />
+            自分の案件
+          </NavLink>
+        )}
         <div className="flex flex-1 justify-center">
           <NewMenu
             side="top"
@@ -218,9 +231,9 @@ const MobileBar = () => {
           }}
         >
           <Search />
-          案件・作業員を検索
+          {isAdmin ? '案件・作業員を検索' : '案件を検索'}
         </Button>
-        {NAV_GROUPS.map((group) => (
+        {navGroups(isAdmin).map((group) => (
           <div key={group.title} className="mb-4">
             <p className="pb-1.5 text-xs text-muted-foreground">{group.title}</p>
             <div className="grid grid-cols-2 gap-2">

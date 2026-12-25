@@ -68,6 +68,7 @@ export interface CalendarEvent {
   color: string; // 表示色（TIMETREEのカラーラベル相当）
   memo: string;
   memberIds: string[]; // ひも付く作業員（空=全体/共有の予定）
+  createdBy?: string; // 入れた人の利用者ID（作業員は自分で入れた予定だけ直せる）
   eventType?: string; // 勤怠・予定の種別コード（EVENT_TYPES の code。未設定=自由な予定）
   createdAt: string;
   updatedAt: string;
@@ -99,6 +100,7 @@ export interface ChecklistItem {
 export interface Comment {
   id: string;
   projectId: string;
+  authorId?: string | null;
   authorName: string | null;
   body: string;
   createdAt: string;
@@ -157,4 +159,33 @@ export interface ConflictAlert {
   start: string; // 重なりの初日
   end: string; // 重なりの最終日
   detail: string; // 時刻や休暇の種別など
+}
+
+// ログインしている人。admin=管理者（すべて）/ worker=作業員（自分の案件と予定だけ）
+export interface SessionUser {
+  id: string;
+  name: string;
+  role: 'admin' | 'worker';
+  memberId: string | null;
+}
+
+// 利用者管理の一覧
+export interface Account extends SessionUser {
+  deviceCount: number;
+  lastSeenAt: string | null;
+  inviteExpiresAt: string | null;
+}
+
+export type AttachmentVisibility = 'members' | 'admin';
+
+export interface Attachment {
+  id: string;
+  projectId: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  visibility: AttachmentVisibility; // members=案件のメンバーも見られる / admin=管理者のみ
+  uploadedBy: string | null;
+  uploadedByName: string;
+  createdAt: string;
 }

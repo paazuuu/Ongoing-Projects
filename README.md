@@ -14,8 +14,27 @@ PC でもスマホでも使えます（ホーム画面に追加すればアプ�
 | | JOB No. や顧客名で探したい、過去や削除済みを見たい | **案件一覧** |
 | | 紙で配りたい | **作業計画表**（日次・A4縦） |
 | 現場に出る人 | 自分がいつ・どこへ・誰と行くか、連絡係は誰か | **マイスケジュール** |
+| | 自分が入っている案件の内容・図面・写真を見たい | **自分の案件** |
 
 `Ctrl` / `⌘` + `K` で、案件・JOB No.・顧客・作業員・画面をまとめて検索できます。
+
+## 誰が何を見られるか
+
+サーバーにつないだときは**ログインが必要**です。見える範囲は画面だけでなくサーバー側（`worker/src/lib/scope.ts` と各 `routes/`）で制限しているので、URL を知っていても範囲外のものは読めません。
+
+| | 管理者 | 作業員 | ログインしていない人 |
+|---|---|---|---|
+| 案件・コメント・チェックリスト | すべて | **自分が入っている案件だけ**（書けるのはコメントとチェックの印） | 見えない |
+| 添付ファイル | すべて | 自分の案件の「案件のメンバー」向けだけ。追加もできる | 見えない |
+| 「管理者のみ」の添付（見積書など） | 見える | あることも分からない | 見えない |
+| 予定・休み | すべて | **自分の分と全員向けだけ**。直せるのは自分で入れたもの | 見えない |
+| ほかの作業員 | すべて | 同じ案件の人の名前と班だけ（資格・エリア・備考は見えない） | 見えない |
+
+- **ログインの方法**: パスワードはありません。管理者が「利用者」画面で**招待リンク（QR）**を作り、本人が自分の端末で開きます。リンクは1回だけ・3日間有効です。
+- **スマホをなくしたとき**: 「利用者」→「すべての端末をログアウト」で、すぐに見られなくなります。
+- **退職したとき**: 作業員の一覧から削除すると、その時点で使えなくなります。
+- ログアウトすると、その端末に残っていた案件や予定も消えます。90日間使わなければ自動でログアウトします。
+- 添付ファイルは1つ25MBまで。HTML や SVG など悪用されうる形式は、画面で開かずダウンロードになります。
 
 ## 配置のきまり
 
@@ -40,7 +59,7 @@ PC でもスマホでも使えます（ホーム画面に追加すればアプ�
 | 保存できていません | 送信に失敗。変更は保持しており、「もう一度保存」で送り直せます |
 | サーバーに接続できません | 前回読み込んだ内容を閲覧のみで表示します |
 
-「設定」から、全データのバックアップ（JSON）の保存と読み込みができます（読み込みは端末に保存しているときだけ）。
+「設定」から、全データのバックアップ（JSON）の保存と読み込みができます（管理者だけ。読み込みは端末に保存しているときだけ。添付ファイルは含みません）。
 
 ## 開発
 
@@ -68,33 +87,42 @@ src/
 
 > `app/`・`hooks/`・`lib/`（ルート直下）は「茶茶日和」という別の Expo アプリのもので、このアプリからは使っていません。
 
-### API（Cloudflare D1）を用意する
+権限のテストは `worker/` で `npm test`。ローカルに Worker・D1・R2 を立て、未ログインや他人のデータへのアクセスが拒否されることを確かめます。**API を変えたら必ず流してください。**
 
-> **注意:** 今の API には**ログイン（認証）がありません**。URL を知っている人は誰でも読み書きできます。
-> 氏名や休暇の情報を扱うので、公開する前に Cloudflare Access などで利用者を制限してください。
+### サーバー（Cloudflare）を用意する
+
+画面と API を1つの Worker から配信します。Cloudflare のアカウントと R2 の有効化が必要です。
 
 ```bash
-cd worker
-npm install
-npx wrangler d1 create ongoing-projects-db              # 出力の database_id を wrangler.toml へ
-npx wrangler d1 execute DB --file=./schema.sql --remote  # 手元で試すときは --local
-npm run deploy
+npm install && npm run build                              # 画面を dist/ に作る
+cd worker && npm install
+npx wrangler login
+npx wrangler d1 create ongoing-projects-db                # 出力の database_id を wrangler.toml へ
+npx wrangler r2 bucket create ongoing-projects-attachments
+npx wrangler d1 execute DB --file=./schema.sql --remote
+npx wrangler deploy
+npx wrangler secret put SETUP_CODE                        # 20文字以上の、推測されない文字列
 ```
 
-`wrangler.toml` の `ALLOWED_ORIGIN` に画面の URL を、画面側の `.env` の `VITE_API_BASE_URL` に Worker の URL を設定してビルドします。
+表示された URL を開き、`SETUP_CODE` と名前を入れると最初の管理者になります。管理者ができたあとは、このコードは使えません。あとは「作業員」を登録し、「利用者」から招待します。
 
-| パス | 操作 |
-|---|---|
-| `/api/health` | GET |
-| `/api/members` `/api/projects` `/api/external-partners` | GET / PUT |
-| `/api/vehicles` | GET / PUT / DELETE `/:id` |
-| `/api/labels` `/api/calendar-events` | GET / POST / PUT `/:id` / DELETE `/:id` |
-| `/api/projects/:id/checklist` `/api/projects/:id/comments` | GET / POST |
-| `/api/checklist/:id` | PUT / DELETE |
-| `/api/comments/:id` | DELETE |
-| `/api/attachments` | GET / POST / DELETE（画面は未実装） |
+- **R2 バケットの公開設定（r2.dev・カスタムドメイン）は有効にしないでください。** ログインなしでファイルを読めてしまいます。
+- 管理者全員が入れなくなったときは、`npx wrangler d1 execute DB --remote --command "DELETE FROM users WHERE role='admin'"` で最初の登録からやり直せます。
+- ログイン機能より前に作った D1 を使い続けるときだけ、先に `upgrade-auth.sql` を流してください。
 
-テーブル定義は `worker/src/db/schema.ts`、作成用 SQL は `worker/schema.sql` です。
+手元で試すときは、`worker/.dev.vars` に `SETUP_CODE=...` を書き、`npx wrangler d1 execute DB --local --file=./schema.sql` のあと `npm run dev`。別の窓でルートの `npm run dev` を動かすと `/api` が中継されます。
+
+| パス | 管理者 | 作業員 |
+|---|---|---|
+| `/api/health` `/api/auth/*` | ログイン不要（状態確認・ログイン） | 同左 |
+| `/api/users` | 招待・権限・利用停止 | — |
+| `/api/members` `/api/projects` `/api/external-partners` `/api/vehicles` `/api/labels` | 読み書き | 関係する分を読むだけ |
+| `/api/calendar-events` | 読み書き | 自分の分 |
+| `/api/projects/:id/checklist` `/api/checklist/:id` | 読み書き | 読む・印を付ける |
+| `/api/projects/:id/comments` `/api/comments/:id` | 読み書き | 読む・書く・自分の分を消す |
+| `/api/attachments?projectId=` `/api/attachments/:id/file` | 読み書き・公開範囲の変更 | 読む・追加・自分の分を消す |
+
+テーブル定義は `worker/src/db/schema.ts`、作成用 SQL は `worker/schema.sql` です（変えるときは両方を直します）。
 
 ## 開発支援スキル（Claude Code）
 

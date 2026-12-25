@@ -1,12 +1,11 @@
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
-import type { Env } from '../bindings';
-import { getDb } from '../db/client';
+import type { AppEnv } from '../bindings';
 
-export const healthRoutes = new Hono<{ Bindings: Env }>();
+export const healthRoutes = new Hono<AppEnv>();
 
 healthRoutes.get('/', async (c) => {
-  const db = getDb(c.env.DB);
+  const db = c.get('db');
   await db.run(sql`SELECT 1`);
   return c.json({ success: true, data: { status: 'ok' }, error: null });
 });

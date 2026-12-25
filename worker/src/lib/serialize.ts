@@ -106,6 +106,7 @@ export const serializeCalendarEvent = (row: CalendarEventRow, memberIds: string[
   memo: row.memo,
   memberIds,
   eventType: row.eventType ?? undefined,
+  createdBy: row.createdBy ?? undefined,
   createdAt: new Date(row.createdAt).toISOString(),
   updatedAt: new Date(row.updatedAt).toISOString(),
 });

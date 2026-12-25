@@ -10,7 +10,7 @@ import { formatEventTimeLabel } from '../utils/calendar';
 import { eventTypeBlocks, getEventType } from '../utils/eventTypes';
 import { holidayName } from '../utils/holidays';
 import { assignLanes } from '../utils/lanes';
-import { useActiveMembers, useActiveProjects, useStore } from '../store/useStore';
+import { useActiveMembers, useActiveProjects, useIsAdmin, useStore } from '../store/useStore';
 import { openEvent } from '../store/ui';
 import { Button, buttonClass } from '../components/ui/button';
 import { Badge, PageHeader } from '../components/ui/display';
@@ -29,8 +29,9 @@ export const CalendarPage = () => {
   const [date, setDate] = useDateParam();
   const allProjects = useActiveProjects();
   const members = useActiveMembers();
+  const isAdmin = useIsAdmin();
   const allEvents = useStore((s) => s.calendarEvents);
-  const memberId = members.some((m) => m.id === params.get('member')) ? params.get('member')! : '';
+  const memberId = isAdmin && members.some((m) => m.id === params.get('member')) ? params.get('member')! : '';
   const today = todayKey();
   const base = parseKey(date);
   const month = date.slice(0, 7);
@@ -81,10 +82,10 @@ export const CalendarPage = () => {
     <div className="flex h-full flex-col">
       <PageHeader title="カレンダー">
         <Stepper label={monthTitle(base.getFullYear(), base.getMonth())} unit="月" isToday={date === today} onStep={(d) => setDate(shiftMonth(date, d))} onToday={() => setDate(today)} />
-        <Select aria-label="作業員で絞り込む" value={memberId} onChange={(e) => setMember(e.target.value)} className="w-40">
+        {isAdmin && <Select aria-label="作業員で絞り込む" value={memberId} onChange={(e) => setMember(e.target.value)} className="w-40">
           <option value="">全員</option>
           {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </Select>
+        </Select>}
       </PageHeader>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
@@ -202,15 +203,17 @@ export const CalendarPage = () => {
             ))}
             {dayProjects.length + dayEvents.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted-foreground">予定はありません</p>}
           </div>
-          <div className="grid grid-cols-2 gap-2 border-t p-3">
+          <div className={cn('grid gap-2 border-t p-3', isAdmin && 'grid-cols-2')}>
             <Button variant="primary" onClick={() => openEvent({ date, memberIds: memberId ? [memberId] : [] })}>
               <CalendarPlus />
-              予定を入れる
+              {isAdmin ? '予定を入れる' : '自分の休み・予定を入れる'}
             </Button>
-            <Link to={`/projects/new?date=${date}`} className={buttonClass()}>
-              <FolderPlus />
-              案件を作る
-            </Link>
+            {isAdmin && (
+              <Link to={`/projects/new?date=${date}`} className={buttonClass()}>
+                <FolderPlus />
+                案件を作る
+              </Link>
+            )}
           </div>
         </aside>
       </div>

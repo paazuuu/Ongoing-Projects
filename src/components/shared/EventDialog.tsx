@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { Trash2, TriangleAlert } from 'lucide-react';
+import { Lock, Trash2, TriangleAlert } from 'lucide-react';
 import { CalendarEvent, EventFormData } from '../../types';
 import { cn } from '../../lib/cn';
 import { eachDay, formatRange, formatShort, todayKey } from '../../lib/dates';
@@ -7,7 +7,8 @@ import { newId } from '../../lib/id';
 import { EVENT_COLORS } from '../../utils/calendar';
 import { EVENT_TYPES, EVENT_TYPE_CATEGORIES, getEventType, eventTypeBlocks } from '../../utils/eventTypes';
 import { projectDateRange, rangesOverlap } from '../../utils/availability';
-import { deleteEvent, saveEvent, useActiveMembers, useActiveProjects } from '../../store/useStore';
+import { formatEventTimeLabel } from '../../utils/calendar';
+import { deleteEvent, saveEvent, useActiveMembers, useActiveProjects, useIsAdmin, useUser } from '../../store/useStore';
 import { closeEvent, toastUndo, useUi } from '../../store/ui';
 import { Button } from '../ui/button';
 import { Field, Input, Select, Textarea } from '../ui/form';
@@ -25,6 +26,10 @@ export const EventDialog = () => {
   const members = useActiveMembers();
   const projects = useActiveProjects();
   const editing = draft?.event;
+  const user = useUser();
+  const isAdmin = useIsAdmin();
+  // 作業員が直せるのは、自分で入れた予定だけ
+  const isLocked = Boolean(editing && !isAdmin && editing.createdBy !== user?.id);
 
   const [form, setForm] = useState<EventFormData>(() => blank());
   const [endDate, setEndDate] = useState('');
@@ -51,7 +56,7 @@ export const EventDialog = () => {
         : {
             ...blank(),
             date,
-            memberIds: draft.memberIds ?? [],
+            memberIds: isAdmin ? draft.memberIds ?? [] : user?.memberId ? [user.memberId] : [],
             eventType: draft.eventType ?? '',
             title: type?.label ?? '',
             color: type?.color ?? blank().color,
@@ -59,7 +64,7 @@ export const EventDialog = () => {
     );
     setEndDate(date);
     setSubmitted(false);
-  }, [draft]);
+  }, [draft, isAdmin, user]);
 
   const set = (patch: Partial<EventFormData>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -128,11 +133,21 @@ export const EventDialog = () => {
     closeEvent();
   };
 
+  if (editing && isLocked) {
+    return (
+      <Modal open onOpenChange={(open) => !open && closeEvent()} title={editing.title} footer={<Button onClick={closeEvent}>閉じる</Button>}>
+        <p className="font-medium">{formatShort(editing.date)}　{formatEventTimeLabel(editing)}</p>
+        {editing.memo && <p className="mt-2 whitespace-pre-line text-sm">{editing.memo}</p>}
+        <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Lock className="h-4 w-4" />管理者が入れた予定です。変えたいときは管理者に伝えてください。</p>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open={Boolean(draft)}
       onOpenChange={(open) => !open && closeEvent()}
-      title={editing ? '予定を編集' : '予定・休みを入れる'}
+      title={editing ? '予定を編集' : isAdmin ? '予定・休みを入れる' : '自分の休み・予定を入れる'}
       footer={
         <>
           {editing && (
@@ -238,10 +253,16 @@ export const EventDialog = () => {
         </div>
 
         <div>
-          <p className="mb-1.5 text-sm font-medium">対象の作業員</p>
-          <MemberPicker members={members} selected={form.memberIds} onChange={(memberIds) => set({ memberIds })} />
+          {isAdmin && (
+            <>
+              <p className="mb-1.5 text-sm font-medium">対象の作業員</p>
+              <MemberPicker members={members} selected={form.memberIds} onChange={(memberIds) => set({ memberIds })} />
+            </>
+          )}
           <p className="mt-1.5 text-xs text-muted-foreground">
-            {form.memberIds.length === 0
+            {!isAdmin
+              ? 'あなたの予定として入り、管理者に見えます。ほかの作業員には見えません'
+              : form.memberIds.length === 0
               ? '選ばなければ全員向けの予定になります'
               : blocks
                 ? '選んだ人は、この日は案件に配置できなくなります'

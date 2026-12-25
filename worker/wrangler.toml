@@ -1,15 +1,24 @@
-name = "ongoing-projects-api"
+name = "ongoing-projects"
 main = "src/index.ts"
-compatibility_date = "2024-09-23"
+compatibility_date = "2025-06-01"
+
+# 画面（ルートで `npm run build` した dist/）も同じ Worker から配信する。
+# 画面と API が同じアドレスになるので、ログイン用の Cookie を外部サイトから使えない設定にできる。
+[assets]
+directory = "../dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "ongoing-projects-db"
 database_id = "<run `wrangler d1 create ongoing-projects-db` and paste the id here>"
 
+# 添付ファイルの置き場所。公開設定（r2.dev / カスタムドメイン）は有効にしないこと。
+# 有効にすると、ログインなしでファイルを読めてしまう。
 [[r2_buckets]]
 binding = "ATTACHMENTS"
 bucket_name = "ongoing-projects-attachments"
 
-[vars]
-ALLOWED_ORIGIN = "http://localhost:5173"
+# 最初の管理者を作るときだけ使う合言葉（20文字以上）。ここには書かず、次のコマンドで登録する:
+#   npx wrangler secret put SETUP_CODE

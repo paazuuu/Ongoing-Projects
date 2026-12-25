@@ -12,3 +12,6 @@ dist/
 # local worker state / caches
 .wrangler/
 __pycache__/
+
+# local secrets
+.dev.vars

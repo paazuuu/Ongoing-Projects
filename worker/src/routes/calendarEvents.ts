@@ -1,13 +1,13 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
-import type { Env } from '../bindings';
-import { getDb, type Db } from '../db/client';
+import type { AppEnv, AuthUser } from '../bindings';
+import type { Db } from '../db/client';
 import { calendarEvents, calendarEventMembers } from '../db/schema';
 import { ok, fail } from '../lib/response';
 import { serializeCalendarEvent } from '../lib/serialize';
 
-export const calendarEventRoutes = new Hono<{ Bindings: Env }>();
+export const calendarEventRoutes = new Hono<AppEnv>();
 
 const eventInputSchema = z.object({
   id: z.string().min(1).optional(),
@@ -24,6 +24,19 @@ const eventInputSchema = z.object({
 
 type EventInput = z.infer<typeof eventInputSchema>;
 
+/**
+ * 作業員が書けるのは、自分だけを対象にした、自分で入れた予定（休みの希望など）。
+ * 全員向けや他人の予定、管理者が入れた勤怠は変えられない。
+ */
+const canWrite = async (db: Db, user: AuthUser, id: string, memberIds: string[] | null): Promise<boolean> => {
+  if (user.role === 'admin') return true;
+  if (memberIds && !(memberIds.length === 1 && memberIds[0] === user.memberId)) return false;
+  const [existing] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, id));
+  if (!existing) return memberIds !== null;
+  const targets = await db.select().from(calendarEventMembers).where(eq(calendarEventMembers.eventId, id));
+  return existing.createdBy === user.id && targets.every((t) => t.memberId === user.memberId);
+};
+
 const loadMemberMap = async (db: Db): Promise<Map<string, string[]>> => {
   const rows = await db.select().from(calendarEventMembers).all();
   const map = new Map<string, string[]>();
@@ -35,7 +48,7 @@ const loadMemberMap = async (db: Db): Promise<Map<string, string[]>> => {
   return map;
 };
 
-const writeEvent = async (db: Db, id: string, input: EventInput) => {
+const writeEvent = async (db: Db, id: string, input: EventInput, userId: string) => {
   const now = new Date();
   const values = {
     title: input.title,
@@ -51,7 +64,7 @@ const writeEvent = async (db: Db, id: string, input: EventInput) => {
 
   await db
     .insert(calendarEvents)
-    .values({ id, ...values, createdAt: now })
+    .values({ id, ...values, createdBy: userId, createdAt: now })
     .onConflictDoUpdate({ target: calendarEvents.id, set: values });
 
   await db.batch([
@@ -70,10 +83,20 @@ const writeEvent = async (db: Db, id: string, input: EventInput) => {
 };
 
 calendarEventRoutes.get('/', async (c) => {
-  const db = getDb(c.env.DB);
+  const db = c.get('db');
   const rows = await db.select().from(calendarEvents).all();
   const memberMap = await loadMemberMap(db);
-  return c.json(ok(rows.map((row) => serializeCalendarEvent(row, memberMap.get(row.id) ?? []))));
+  const user = c.get('user');
+  const all = rows.map((row) => serializeCalendarEvent(row, memberMap.get(row.id) ?? []));
+  if (user.role === 'admin') return c.json(ok(all));
+  // 自分の予定と全員向けだけ。一緒に対象になっている他の人の名前は伏せる
+  return c.json(
+    ok(
+      all
+        .filter((e) => e.memberIds.length === 0 || (user.memberId && e.memberIds.includes(user.memberId)))
+        .map((e) => ({ ...e, memberIds: e.memberIds.length === 0 ? [] : [user.memberId as string] }))
+    )
+  );
 });
 
 calendarEventRoutes.post('/', async (c) => {
@@ -82,9 +105,10 @@ calendarEventRoutes.post('/', async (c) => {
   if (!parsed.success) {
     return c.json(fail(parsed.error.message), 400);
   }
-  const db = getDb(c.env.DB);
+  const db = c.get('db');
   const id = parsed.data.id ?? crypto.randomUUID();
-  return c.json(ok(await writeEvent(db, id, parsed.data)), 201);
+  if (!(await canWrite(db, c.get('user'), id, parsed.data.memberIds))) return c.json(fail('この予定は変更できません'), 403);
+  return c.json(ok(await writeEvent(db, id, parsed.data, c.get('user').id)), 201);
 });
 
 calendarEventRoutes.put('/:id', async (c) => {
@@ -93,12 +117,16 @@ calendarEventRoutes.put('/:id', async (c) => {
   if (!parsed.success) {
     return c.json(fail(parsed.error.message), 400);
   }
-  const db = getDb(c.env.DB);
-  return c.json(ok(await writeEvent(db, c.req.param('id'), parsed.data)));
+  const db = c.get('db');
+  const id = c.req.param('id');
+  if (!(await canWrite(db, c.get('user'), id, parsed.data.memberIds))) return c.json(fail('この予定は変更できません'), 403);
+  return c.json(ok(await writeEvent(db, id, parsed.data, c.get('user').id)));
 });
 
 calendarEventRoutes.delete('/:id', async (c) => {
-  const db = getDb(c.env.DB);
-  await db.delete(calendarEvents).where(eq(calendarEvents.id, c.req.param('id')));
+  const db = c.get('db');
+  const id = c.req.param('id');
+  if (!(await canWrite(db, c.get('user'), id, null))) return c.json(fail('この予定は削除できません'), 403);
+  await db.delete(calendarEvents).where(eq(calendarEvents.id, id));
   return c.json(ok(null));
 });

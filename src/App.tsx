@@ -1,12 +1,14 @@
-import { useEffect } from 'react';
-import { createHashRouter, Link, RouterProvider, useRouteError } from 'react-router-dom';
+import { useEffect, useSyncExternalStore } from 'react';
+import { createHashRouter, Link, Navigate, Outlet, RouterProvider, useRouteError } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { useMediaQuery } from './lib/useMediaQuery';
-import { boot, useStore } from './store/useStore';
+import { boot, useIsAdmin, useStore } from './store/useStore';
 import { buttonClass } from './components/ui/button';
 import { EmptyState } from './components/ui/display';
 import { TooltipProvider } from './components/ui/overlay';
 import { AppShell } from './components/layout/AppShell';
+import { AccessPage } from './pages/AccessPage';
+import { ConnectionPage, joinCodeFromUrl, LoginPage } from './pages/LoginPage';
 import { HomePage } from './pages/HomePage';
 import { MatrixPage } from './pages/MatrixPage';
 import { CalendarPage } from './pages/CalendarPage';
@@ -34,33 +36,53 @@ const ErrorScreen = () => {
   );
 };
 
+// 作業員が開いても空の画面になるだけだが（データはサーバーが渡さない）、迷わないように自分の予定へ送る
+const AdminOnly = () => (useIsAdmin() ? <Outlet /> : <Navigate to="/me" replace />);
+
 // ハッシュ方式なら、どの静的サーバーに置いても再読み込みやリンク共有ができる
 const router = createHashRouter([
   {
     element: <AppShell />,
     errorElement: <ErrorScreen />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: 'matrix', element: <MatrixPage /> },
       { path: 'calendar', element: <CalendarPage /> },
-      { path: 'board', element: <BoardPage /> },
       { path: 'projects', element: <ProjectsPage /> },
-      { path: 'projects/new', element: <ProjectFormPage /> },
       { path: 'projects/:id', element: <ProjectDetailPage /> },
-      { path: 'projects/:id/edit', element: <ProjectFormPage /> },
       { path: 'me', element: <MySchedulePage /> },
-      { path: 'workplan', element: <WorkPlanPage /> },
-      { path: 'members', element: <MembersPage /> },
-      { path: 'members/:id', element: <MemberDetailPage /> },
-      { path: 'partners', element: <PartnersPage /> },
-      { path: 'vehicles', element: <VehiclesPage /> },
+      {
+        element: <AdminOnly />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'matrix', element: <MatrixPage /> },
+          { path: 'board', element: <BoardPage /> },
+          { path: 'projects/new', element: <ProjectFormPage /> },
+          { path: 'projects/:id/edit', element: <ProjectFormPage /> },
+          { path: 'workplan', element: <WorkPlanPage /> },
+          { path: 'members', element: <MembersPage /> },
+          { path: 'members/:id', element: <MemberDetailPage /> },
+          { path: 'partners', element: <PartnersPage /> },
+          { path: 'vehicles', element: <VehiclesPage /> },
+          { path: 'access', element: <AccessPage /> },
+        ],
+      },
       { path: '*', element: <NotFound /> },
     ],
   },
-], { future: { v7_relativeSplatPath: true } });
+]);
+
+const useIsJoining = (): boolean =>
+  useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('hashchange', onChange);
+      return () => window.removeEventListener('hashchange', onChange);
+    },
+    () => joinCodeFromUrl() !== ''
+  );
 
 const App = () => {
   const mode = useStore((s) => s.mode);
+  const hasUser = useStore((s) => s.user !== null);
+  const isJoining = useIsJoining();
   const isWide = useMediaQuery('(min-width: 1024px)');
 
   useEffect(() => {
@@ -71,9 +93,12 @@ const App = () => {
     return <div role="status" className="flex h-dvh items-center justify-center text-sm text-muted-foreground">読み込んでいます…</div>;
   }
 
+  if (mode === 'signedOut' || (mode === 'db' && isJoining)) return <LoginPage />;
+  if (mode === 'offline' && !hasUser) return <ConnectionPage />;
+
   return (
     <TooltipProvider delayDuration={300}>
-      <RouterProvider router={router} future={{ v7_startTransition: true }} />
+      <RouterProvider router={router} />
       <Toaster
         // スマホの下側はメニューやシートのボタンがあるので、上に出す
         position={isWide ? 'bottom-left' : 'top-center'}

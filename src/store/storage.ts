@@ -1,5 +1,5 @@
 import {
-  CalendarEvent, ChecklistItem, Comment, ExternalPartner, Label, Member, Project, Vehicle,
+  CalendarEvent, ChecklistItem, Comment, ExternalPartner, Label, Member, Project, SessionUser, Vehicle,
 } from '../types';
 import {
   mockCalendarEvents, mockExternalPartners, mockLabels, mockMembers, mockProjects, mockVehicles,
@@ -106,3 +106,27 @@ export const loadLocal = (): AppData => {
 export const saveLocal = (data: AppData): boolean => write(LOCAL_KEY, data);
 export const loadDbCache = (): AppData | null => parseData(read(DB_CACHE_KEY));
 export const saveDbCache = (data: AppData): boolean => write(DB_CACHE_KEY, data);
+
+const SESSION_KEY = 'koji-session'; // 圏外のときに誰の画面かを知るため。ログインの鍵は含まない
+
+export const loadSession = (): SessionUser | null => {
+  const value = read(SESSION_KEY);
+  return isRecord(value) && typeof value.id === 'string' ? (value as unknown as SessionUser) : null;
+};
+
+export const saveSession = (user: SessionUser): void => {
+  try {
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+  } catch {
+    // 圏外で開けなくなるだけなので続行する
+  }
+};
+
+/** ログアウトしたら、この端末に残した他人に見られては困るデータを消す */
+export const clearPersonalData = (): void => {
+  try {
+    [DB_CACHE_KEY, SESSION_KEY, 'my-member-id'].forEach((key) => window.localStorage.removeItem(key));
+  } catch {
+    // 保存自体ができない環境なら、消すものもない
+  }
+};

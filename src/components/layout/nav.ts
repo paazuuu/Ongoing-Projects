@@ -1,5 +1,5 @@
 import {
-  Building2, CalendarDays, Car, FolderKanban, Grid3x3, Home, LucideIcon, Printer, SquareUserRound, Trello, Users,
+  Building2, CalendarDays, Car, FolderKanban, Grid3x3, Home, KeyRound, LucideIcon, Printer, SquareUserRound, Trello, Users,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -8,7 +8,7 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+const ADMIN_NAV: { title: string; items: NavItem[] }[] = [
   {
     title: '全体を見る',
     items: [
@@ -32,6 +32,21 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { to: '/members', label: '作業員', icon: Users },
       { to: '/partners', label: '協力業者', icon: Building2 },
       { to: '/vehicles', label: '車両', icon: Car },
+      { to: '/access', label: '利用者', icon: KeyRound },
     ],
   },
 ];
+
+// 作業員には、自分に関係する画面だけを出す
+const WORKER_NAV: typeof ADMIN_NAV = [
+  {
+    title: '自分の予定と案件',
+    items: [
+      { to: '/me', label: 'マイスケジュール', icon: SquareUserRound },
+      { to: '/calendar', label: 'カレンダー', icon: CalendarDays },
+      { to: '/projects', label: '自分の案件', icon: FolderKanban },
+    ],
+  },
+];
+
+export const navGroups = (isAdmin: boolean): typeof ADMIN_NAV => (isAdmin ? ADMIN_NAV : WORKER_NAV);
